@@ -1,4 +1,4 @@
-// run by the Netlify build: bakes the GitHub counts into public/stats.json so visitors never hit the API rate limit
+// run by the Vercel build: bakes the GitHub counts into public/stats.json so visitors never hit the API rate limit
 // on any failure no file is written and stats.js falls back to asking GitHub directly
 import fs from "node:fs";
 // our own test downloads (2.3.5 once, 2.3.6 three times), left out of the public count

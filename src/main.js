@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, shell, clipboard, dialog, powerMonitor } = require("electron");
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, shell, clipboard, dialog, powerMonitor, powerSaveBlocker } = require("electron");
 const { spawn, spawnSync, execFile } = require("child_process");
 const { StringDecoder } = require("string_decoder");
 const fs = require("fs");
@@ -21,6 +21,7 @@ const windowGuard = require("./window-guard");
 const { projectToOpen } = require("./open-project");
 const universalSearch = require("./search");
 const quickSettings = require("./quick-settings");
+const lidAwake = require("./lid-awake");
 const downloads = require("./downloads");
 const screenshots = require("./screenshots");
 const devices = require("./devices");
@@ -657,7 +658,16 @@ function runScript(file, args) {
     });
   });
 }
-const quickState = async () => quickSettings.state(...await Promise.all([runScript("radios.ps1", ["get"]), runScript("quickset.ps1", ["get"])]));
+// "Lid awake" (manual): plugged-in lid close does nothing, and the system is kept from sleeping, so agents keep running
+let lid = null, lidBlock = null;
+const lidCtl = () => lid || (lid = lidAwake.create(app.getPath("userData")));
+const lidHold = on => {
+  if (on && lidBlock === null) lidBlock = powerSaveBlocker.start("prevent-app-suspension");
+  if (!on && lidBlock !== null) { powerSaveBlocker.stop(lidBlock); lidBlock = null; }
+};
+app.whenReady().then(() => lidCtl().turnOff()); // a crash or power loss may have left it on: start with it off
+app.on("will-quit", () => { lidHold(false); lid?.turnOffSync(); });
+const quickState = async () => quickSettings.state(...await Promise.all([runScript("radios.ps1", ["get"]), runScript("quickset.ps1", ["get"]), lidCtl().isOn()]));
 ipcMain.handle("quickGet", quickState);
 // per-app volume (#223)
 // one helper stays up while the mixer is used (a fresh PowerShell per call took ~2 s), and
@@ -720,6 +730,7 @@ ipcMain.handle("quickSet", async (_, kind, value) => {
   if (a.uri) { shell.openExternal(a.uri); return quickState(); }
   if (a.kind === "wifi" || a.kind === "bluetooth") await runScript("radios.ps1", ["toggle", a.kind]);
   else if (a.kind === "airplane") await runScript("radios.ps1", ["set", "all", a.radios]);
+  else if (a.kind === "lid") lidHold(await (await lidCtl().isOn() ? lidCtl().turnOff() : lidCtl().turnOn()));
   else if (a.kind === "captions") await runScript("quickset.ps1", ["captions"]);
   else if (a.kind === "vol") await runScript("quickset.ps1", ["vol", String(a.value)]);
   else if (a.kind === "mute") await runScript("quickset.ps1", ["mute", a.on ? "on" : "off"]);

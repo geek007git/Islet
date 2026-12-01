@@ -76,6 +76,10 @@ function decode(input) {
   // Unix time in seconds or milliseconds (2001..2286)
   if (/^\d{10}(\d{3})?$/.test(s)) {
     const ms = s.length === 13 ? +s : +s * 1000;
+    const start = Date.UTC(2001, 0, 1);
+    const end = Date.UTC(2287, 0, 1);
+
+    if (!Number.isFinite(ms) || ms < start || ms >= end) return null;
     const d = new Date(ms);
     return { kind: "time", title: "Timestamp", text: `${d.toISOString()}\n${d.toLocaleString()}` };
   }

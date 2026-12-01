@@ -32,6 +32,7 @@ a{color:inherit}
 h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;color:var(--ink)}
 .wrap{width:min(1080px,100% - 32px);margin-inline:auto}
 
+.featured{display:inline-flex;align-items:center;gap:6px;margin:0 0 18px;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.7);border:1px solid rgba(0,0,0,.08);color:#111;font-size:13px;text-decoration:none;backdrop-filter:blur(6px)}.featured:hover{background:#fff}
 .hero{background:linear-gradient(#a9c0ee,var(--sea) 45%,var(--mist));min-height:100svh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 16px 56px}
 .stage{height:176px;width:100%;display:flex;justify-content:center;align-items:flex-start;flex:none}
 
@@ -212,7 +213,7 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
 <!-- site:top -->
 <header class="top over"><div class="sbar">
   <a class="brand" href="./" aria-label="Islet"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="features.html">Features</a><a href="changelog.html">Changelog</a><a href="about.html">About</a><a class="get" href="/Islet-Setup-2.6.12.exe">Get Islet</a></nav>
+  <nav aria-label="Site"><a href="features.html">Features</a><a href="changelog.html">Changelog</a><a href="about.html">About</a><a class="get" href="/Islet-Setup-2.6.13.exe">Get Islet</a></nav>
 </div></header>
 <!-- /site:top -->
 
@@ -256,12 +257,13 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
     <button type="button" data-view="charge" aria-pressed="false">Plug in charger</button>
     <p class="hint">Tap the notch to open it, then press play for music or the grid icon for the dashboard.</p>
   </div>
+  <a class="featured" href="https://makerroster.com/products/islet" target="_blank" rel="noopener">Featured on <b>MakerRoster</b> <span aria-hidden="true">&rarr;</span></a>
   <img src="apple-touch-icon.png" alt="" width="48" height="48" style="margin-bottom:12px">
   <h1 aria-label="Islet is out now.">
     <span aria-hidden="true">Islet is <span class="rotor" id="rotor"><span class="on">out now.</span><span>your AI agents.</span><span>out now.</span><span>your CI builds.</span><span>out now.</span><span>your git status.</span><span>out now.</span><span>your dev servers.</span></span></span>
   </h1>
   <p class="lede">A Dynamic-Island-style notch for developers on Windows 10 and 11. Claude Code and Codex sessions, GitHub builds, git and dev servers, in one small black pill.</p>
-  <a class="cta" href="/Islet-Setup-2.6.12.exe">Download for Windows</a>
+  <a class="cta" href="/Islet-Setup-2.6.13.exe">Download for Windows</a>
   <p class="note">Free and open source, for Windows 10 and 11.</p>
   <p class="note" data-stats hidden></p>
   <p class="note"><a class="star" href="https://github.com/goprocker/Islet" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>Star Islet on GitHub<span class="sc" data-stars hidden></span></a></p>
@@ -306,7 +308,7 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
   <section><div class="wrap">
     <h2>At a glance.</h2>
     <dl class="facts">
-      <div><dt>Version</dt><dd>2.6.12</dd></div>
+      <div><dt>Version</dt><dd>2.6.13</dd></div>
       <div><dt>Runs on</dt><dd>Windows 10 1903+ and 11</dd></div>
       <div><dt>Licence</dt><dd>MIT</dd></div>
       <div><dt>Made by</dt><dd>Gopinath</dd></div>
@@ -596,6 +598,7 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
     <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="downloads.html">Download</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
     <div><h4>Project</h4><ul><li><a href="about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
+    <div><h4>Featured on</h4><ul><li><a href="https://makerroster.com/products/islet">MakerRoster</a></li></ul></div>
   </div>
   <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>. Islet is not affiliated with Apple or Microsoft.</small>
 </div></footer>

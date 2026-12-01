@@ -50,7 +50,7 @@ const ACTIONS = [
   { id: "oneLine", label: "One line", when: t => /\n/.test(t), run: t => t.replace(/\s+/g, " ").trim() },
   { id: "upper", label: "UPPER", when: t => !isUrl(t), run: t => t.toUpperCase() },
   { id: "lower", label: "lower", when: t => !isUrl(t), run: t => t.toLowerCase() },
-  { id: "title", label: "Title Case", when: t => !isUrl(t), run: t => t.toLowerCase().replace(/(^|[\s\-(["'])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) },
+  { id: "title", label: "Title Case", when: t => !isUrl(t), run: t => t.toLowerCase().replace(/(^|[\s\-(["]|(?<![\p{L}\p{M}\p{N}])')(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) },
   { id: "camel", label: "camelCase", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.map((w, i) => i ? cap(w) : w).join("")) },
   { id: "snake", label: "snake_case", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.join("_")) },
   { id: "kebab", label: "kebab-case", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.join("-")) },

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>About Islet: who makes the Windows notch and how it treats your data</title>
-<meta name="description" content="Why Islet exists, who makes it, and how it treats your data.">
+<meta name="description" content="Why Islet exists, how it treats your data, and who makes it: Gopinath R, a full-stack and AI engineer in Chennai and co-founder of LoopFound.">
 <link rel="canonical" href="https://islet.loopfound.in/about.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Islet">
@@ -31,18 +31,30 @@
 .story{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,64px);margin-top:64px;align-items:start}
 .story h2{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.05}
 .story p+p{margin-top:14px}.story p{color:var(--soft)}
-.maker{display:flex;gap:16px;align-items:center;margin-top:64px;background:#000;color:#c9c9c9;border-radius:0 0 28px 28px;padding:28px}
-.maker b{color:#fff;font:700 1.3rem "Bricolage Grotesque",sans-serif;display:block}
-.maker a{color:#fff}
-.maker .role{display:block;color:#8a8a8a;font-size:.9rem;margin-bottom:6px}
-.av{width:56px;height:56px;border-radius:50%;background:var(--violet);display:grid;place-items:center;font:700 24px "Bricolage Grotesque",sans-serif;color:#000;flex:none}
+.me{margin-top:72px}
+.me .intro{display:flex;gap:20px;align-items:center;margin-bottom:28px}
+.me .photo{width:96px;height:96px;border-radius:50%;object-fit:cover;flex:none}
+.me h2{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.05}
+.me .sub{color:var(--soft);margin-top:4px}
+.me>p{color:var(--soft);max-width:68ch}.me>p+p{margin-top:14px}
+.me h3{font-size:1.25rem;margin:40px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.grid div{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
+.grid b{display:block;font:700 1.05rem "Bricolage Grotesque",sans-serif;color:var(--ink)}
+.grid p{color:var(--soft);font-size:.95rem;margin-top:4px}
+.grid .tag{display:block;color:#8a8a8a;font-size:.8rem;margin-top:8px}
+.list{list-style:none;padding:0;display:grid;gap:10px;color:var(--soft)}
+.list b{color:var(--ink)}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.links a{border:1px solid var(--line);border-radius:999px;padding:8px 16px;background:#fff;color:var(--ink);text-decoration:none}
+.links a:hover{border-color:var(--ink)}
 @media (max-width:720px){.story{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header class="top"><div class="sbar">
   <a class="brand" href="./" aria-label="Islet"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="features.html">Features</a><a href="changelog.html">Changelog</a><a href="about.html" aria-current="page">About</a><a class="get" href="/Islet-Setup-2.6.12.exe">Get Islet</a></nav>
+  <nav aria-label="Site"><a href="features.html">Features</a><a href="changelog.html">Changelog</a><a href="about.html" aria-current="page">About</a><a class="get" href="/Islet-Setup-2.6.13.exe">Get Islet</a></nav>
 </div></header>
 <main class="wrap">
   <div class="pagehead"><p class="eyebrow">About</p><h1>A small notch for a big screen.</h1></div>
@@ -57,7 +69,43 @@
     <div><p>Islet started as a way to see what Claude Code was doing without switching windows. Music came next, then notifications, then the small tools that are always one click too far away.</p>
     <p>Every feature has to earn its place in a pill a few centimetres wide. If it can't be read at a glance, it goes in the Dashboard or it doesn't ship.</p></div>
   </div>
-  <div class="maker"><span class="av" aria-hidden="true">G</span><div><b>Gopinath</b><span class="role">Co-founder &amp; CMO, Loopfound</span>Say hi on <a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a> or open an issue on <a href="https://github.com/goprocker/Islet">GitHub</a>.</div></div>
+  <section class="me" aria-labelledby="me">
+    <div class="intro"><img class="photo" src="gopinath.jpg" alt="Gopinath R" width="96" height="96"><div><h2 id="me">Made by Gopinath R.</h2><p class="sub">Full-stack and AI engineer in Chennai, India. Co-founder of LoopFound.</p></div></div>
+    <p>I'm a Computer Science (AI) student at Sathyabama, co-founder and CMO of LoopFound, a web development agency, and the lead of a 60-member student AI community. I build agentic AI systems for unglamorous, high-stakes problems such as flood response and grievance redressal, along with AI assistants, automation and real-time systems.</p>
+    <p>Islet is the same idea at desktop scale: something I wanted every day, built properly and shipped in the open. The rule I work by is to build things that ship, not just prototypes that impress.</p>
+
+    <h3>What I'm doing now</h3>
+    <ul class="list">
+      <li><b>Co-founder &amp; CMO, LoopFound</b>: marketing, growth and internal tools such as referral tracking and financial dashboards (since August 2025).</li>
+      <li><b>AI Engineer Intern &amp; Technical Lead, Redrox Industries</b>: clean-tech construction (since September 2026).</li>
+      <li><b>Frontend Developer, Anaxly</b> (since November 2026).</li>
+      <li><b>Founder &amp; Lead, AI Foundry '29</b>: a 60+ member student AI community across seven sub-teams.</li>
+      <li><b>Founding President, HackWithIndia Sathyabama</b>, and a Google Gemini Student Ambassador.</li>
+    </ul>
+
+    <h3>Things I've built</h3>
+    <div class="grid">
+      <div><b>Islet</b><p>This app: a free Dynamic Island for Windows 10 and 11, with music, Claude Code and Codex status, notifications, tools and a pet.</p><span class="tag">Electron · open source</span></div>
+      <div><b>ResponSync</b><p>A three-agent, Gemini-powered pipeline for real-time flood response in Chennai. 4th place and a special mention at the RushHour hackathon.</p><span class="tag">Gemini API · Python · agents</span></div>
+      <div><b>Livora</b><p>A household operating system that keeps state, traces consequences and carries out approved actions. In progress.</p><span class="tag">React 19 · Fastify · PostgreSQL</span></div>
+      <div><b>Orbi</b><p>A tiny Windows 11 tray app: when earbuds, Wi-Fi or a USB drive connects, a polished popup slides up.</p><span class="tag">Rust · Tauri 2</span></div>
+      <div><b>GitHub Graveyard</b><p>Walk through a 3D cemetery of a GitHub user's forgotten repositories.</p><span class="tag">TypeScript · 3D</span></div>
+      <div><b>Digital Horizon Conclave 2026</b><p>The official site for a national technical symposium.</p><span class="tag">Next.js 16 · Tailwind 4</span></div>
+      <div><b>The K-Shaped Divide</b><p>An interactive WebGL story.</p><span class="tag">Next.js 16 · WebGL</span></div>
+      <div><b>Client sites</b><p>ORVIO, a marketing site for a social media agency, and UNBD, a campaign storefront that hands checkout to Shopify.</p><span class="tag">Astro · Shopify</span></div>
+    </div>
+
+    <h3>Along the way</h3>
+    <ul class="list">
+      <li>Top 8 teams at HackExpress.</li>
+      <li>Talks on generative AI and building with Gemini, including Gen AI Unleashed and Build with Gemini.</li>
+      <li>GirlScript Summer of Code 2026 ambassador.</li>
+      <li>Earlier internships in AI and frontend development at SynosAI, VR Media Network and St Britto's Academy.</li>
+    </ul>
+
+    <h3>Find me</h3>
+    <div class="links"><a href="https://gopinath.loopfound.in">Portfolio</a><a href="https://github.com/goprocker">GitHub</a><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a><a href="https://x.com/chennaiappguy">X</a><a href="https://www.loopfound.in">LoopFound</a><a href="https://github.com/goprocker/Islet/issues">Islet issues</a></div>
+  </section>
 </main>
 <footer class="foot"><div class="sbar">
   <div class="cols">
@@ -65,6 +113,7 @@
     <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="downloads.html">Download</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
     <div><h4>Project</h4><ul><li><a href="about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
+    <div><h4>Featured on</h4><ul><li><a href="https://makerroster.com/products/islet">MakerRoster</a></li></ul></div>
   </div>
   <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>. Islet is not affiliated with Apple or Microsoft.</small>
 </div></footer>

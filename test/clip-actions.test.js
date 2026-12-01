@@ -23,6 +23,9 @@ test("transforms", () => {
   assert.strictEqual(run("snake", "userProfileId"), "user_profile_id");
   assert.strictEqual(run("kebab", "User Profile"), "user-profile");
   assert.strictEqual(run("title", "the quick fox"), "The Quick Fox");
+  assert.strictEqual(run("title", "don't stop me now"), "Don't Stop Me Now");
+  assert.strictEqual(run("title", "the user's guide"), "The User's Guide");
+  assert.strictEqual(run("title", "'hello world'"), "'Hello World'");
   assert.strictEqual(run("trim", "  a   b \n\n\n\n c  "), "a b\n\nc");
   assert.strictEqual(run("oneLine", "a\n  b"), "a b");
   assert.strictEqual(run("sortLines", "b\na\nc"), "a\nb\nc");

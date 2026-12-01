@@ -20,6 +20,8 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
 <img alt="449 tests passing" src="https://img.shields.io/badge/tests-449%20passing-34c759?style=flat-square">
 
+<sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a></sub>
+
 <br><br>
 
 <img src="docs/open.png" alt="Islet open: Codex and Claude sessions on the left, Spotify in the middle, time and battery on the right" width="860">

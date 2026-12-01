@@ -14,7 +14,7 @@ const landing = path.join(root, 'landing')
 const pkg = require(path.join(root, 'package.json')).version
 const files = fs.readdirSync(landing)
   .filter(f => f.endsWith('.html') && f !== 'changelog.html')
-  .concat('netlify.toml')
+  .concat('vercel.json')
   .map(f => path.join(landing, f))
 
 const V = String.raw`(\d+\.\d+\.\d+)`
@@ -25,10 +25,10 @@ const patterns = [
   new RegExp(String.raw`(Version )${V}(<)`, 'g'),
   new RegExp(String.raw`(Download Islet )${V}(,)`, 'g'),
 ]
-// the "old links" redirect deliberately names an earlier version
-const OLD = /(# old links[^\n]*\n\[\[redirects\]\]\r?\n\s*from = "\/Islet-Setup-)(\d+\.\d+\.\d+)(\.exe")/
+// the "old links" redirect (one installer path sent on to another) deliberately names an earlier version
+const OLD = /("source": "\/Islet-Setup-)(\d+\.\d+\.\d+)(\.exe", "destination": "\/Islet-Setup-)/
 
-const strip = (text, file) => file.endsWith('.toml') ? text.replace(OLD, '') : text
+const strip = (text, file) => file.endsWith('.json') ? text.replace(OLD, '') : text
 const found = new Map()
 for (const file of files) {
   const text = strip(fs.readFileSync(file, 'utf8'), file)
@@ -47,7 +47,7 @@ if (process.argv.includes('--set')) {
   for (const file of files) {
     let text = fs.readFileSync(file, 'utf8'), next = text
     for (const re of patterns) next = next.replace(re, (all, a, v, b) => v === old ? a + pkg + b : all)
-    if (file.endsWith('.toml')) next = next.replace(OLD, `$1${old}$3`)
+    if (file.endsWith('.json')) next = next.replace(OLD, `$1${old}$3`)
     if (next !== text) { fs.writeFileSync(file, next); console.log('updated', path.relative(root, file)) }
   }
   console.log(`Site moved from ${old} to ${pkg}. Check the installer size in downloads.html.`)

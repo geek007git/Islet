@@ -43,3 +43,34 @@ test("airplane mode on turns the radios off, and off turns them back on", () => 
   assert.strictEqual(action("airplane", false).radios, "on");
   assert.deepStrictEqual(action("wifi"), { kind: "wifi" });
 });
+
+// "Lid awake" tile
+const os = require("os");
+const { create, parseAc } = require("../src/lid-awake");
+
+test("parseAc reads the plugged-in value from powercfg output", () => {
+  assert.strictEqual(parseAc("Current AC Power Setting Index: 0x00000001\nCurrent DC Power Setting Index: 0x00000002"), 1);
+  assert.strictEqual(parseAc("nothing"), null);
+});
+
+test("turning on saves the old lid action and off restores it", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lid-"));
+  let ac = 1; const calls = [];
+  const run = async a => { calls.push(a[0]); if (a[0] === "/setacvalueindex") ac = +a[4]; return `0x0000000${ac}\n0x00000001`; };
+  const lid = create(dir, run);
+  assert.strictEqual(await lid.isOn(), false);
+  assert.strictEqual(await lid.turnOn(), true);
+  assert.strictEqual(ac, 0);
+  assert.strictEqual(await lid.isOn(), true);
+  await lid.turnOn(); // a second turn-on keeps the original saved value
+  await lid.turnOff();
+  assert.strictEqual(ac, 1);
+  assert.strictEqual(await lid.isOn(), false);
+  assert.ok(!calls.some(c => c === "/setdcvalueindex"), "battery setting untouched");
+});
+
+test("quick settings know the lid tile", () => {
+  assert.deepStrictEqual(action("lid"), { kind: "lid" });
+  assert.strictEqual(state(null, null, true).lid, true);
+  assert.strictEqual(state(null, null).lid, null);
+});

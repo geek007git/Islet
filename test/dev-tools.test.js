@@ -55,6 +55,7 @@ test("decode: JWT, JSON, timestamps, base64, URL encoding", () => {
   assert.equal(dev.decode('{"a":1}').text, '{\n  "a": 1\n}');
   assert.equal(dev.decode("1700000000").kind, "time");
   assert.match(dev.decode("1700000000000").text, /^2023-11-14T22:13:20/);
+  assert.equal(dev.decode("0123456789"), null);
   assert.equal(dev.decode("2023-11-14T22:13:20Z").text.split("\n")[0], "1700000000");
   assert.equal(dev.decode("aGVsbG8gd29ybGQ=").text, "hello world");
   assert.equal(dev.decode("a%20b%2Fc").text, "a b/c");

@@ -18,7 +18,7 @@
 
 .foot{background:#000;color:#a9a9a9;padding:56px 0 32px;font:400 15px/1.55 Figtree,system-ui,sans-serif;text-align:left}
 .foot .sbar{width:min(1080px,100% - 32px);margin-inline:auto}
-.foot .cols{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:32px}
+.foot .cols{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:32px}
 .foot h4{color:#fff;font:600 14px Figtree,system-ui,sans-serif;margin:0 0 12px}
 .foot ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .foot li{margin:0}

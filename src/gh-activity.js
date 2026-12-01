@@ -30,7 +30,7 @@ function prChecks(pr, repo) {
   if (!pr || !pr.number || !roll.length) return null;
   let pending = 0, failed = 0, passed = 0;
   for (const c of roll) {
-    // CheckRun: status + conclusion; StatusContext (e.g. Netlify): state
+    // CheckRun: status + conclusion; StatusContext (e.g. a deploy preview): state
     const s = c.__typename === "StatusContext" || c.state ? String(c.state || "").toUpperCase() : null;
     if (s ? s === "PENDING" || s === "EXPECTED" : c.status !== "COMPLETED") pending++;
     else if (s ? s === "SUCCESS" : ["SUCCESS", "NEUTRAL", "SKIPPED"].includes(c.conclusion)) passed++;

@@ -1,4 +1,7 @@
-.netlify
+.vercel
 node_modules
 radhimaa-loop.mp3
 files/*.exe
+
+.vercel
+.env*
