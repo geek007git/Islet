@@ -6,6 +6,11 @@
 # If anyone else pushes to a maintainer's PR, auto-merge is switched off and a maintainer
 # has to merge it by hand.
 # pull_request_target runs this file from main and never checks out the PR's code.
+# The merge step uses the AUTOMERGE_TOKEN secret (a fine-grained personal access token with
+# Contents and Pull requests write on this repo) when it is set. A merge made with the built-in
+# GITHUB_TOKEN doesn't start CI or Security on main, so code scanning and Dependabot alerts
+# wouldn't refresh after an automatic merge. Approve keeps the built-in token, because nobody
+# can approve their own PR.
 name: Auto-merge maintainer PRs
 on:
   pull_request_target:
@@ -27,7 +32,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", PR: "${{ github.event.pull_request.number }}", REPO: "${{ github.repository }}" }
       - name: Merge when checks pass
         run: gh pr merge "$PR" --auto --squash --repo "$REPO"
-        env: { GH_TOKEN: "${{ github.token }}", PR: "${{ github.event.pull_request.number }}", REPO: "${{ github.repository }}" }
+        env: { GH_TOKEN: "${{ secrets.AUTOMERGE_TOKEN || github.token }}", PR: "${{ github.event.pull_request.number }}", REPO: "${{ github.repository }}" }
   untrusted-push:
     if: >-
       github.event.action == 'synchronize' &&
