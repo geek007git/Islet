@@ -5,7 +5,9 @@ import path from "node:path";
 const SITE = "https://islet.loopfound.in";
 const esc = s => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const nice = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const slugify = s => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// strip tags and entities until none are left, so nested leftovers like "<<b>b>" cannot survive one pass
+const stripAll = (s, re) => { let prev; do { prev = s; s = s.replace(re, ""); } while (s !== prev); return s; };
+const slugify = s => stripAll(stripAll(s.toLowerCase(), /<[^>]*>/g), /&[a-z]+;/g).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const minutes = html => Math.max(2, Math.round(html.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length / 220));
 
 // cover art drawn in CSS: a dark card with a notch tab, the logo, a kicker and a short title
