@@ -79,8 +79,13 @@ document.getElementById("themeApply").addEventListener("click", async () => {
   } catch { status.textContent = "That isn't an Islet theme code."; }
 });
 
+function calendarStatus(ev) {
+  document.getElementById("calendarStatus").textContent = ev?.error || (ev ? "Next: " + ev.title + " at " + new Date(ev.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "No upcoming event (or calendar off).");
+}
+window.settings.onCalendarStatus?.(calendarStatus);
 const atStart = snapshot();
 window.settings.load().then(s => {
+  calendarStatus(s.calendarState);
   saved = s; fill(s, atStart); drawPet(s); loaded = true;
   if (changedEarly) save();
 });

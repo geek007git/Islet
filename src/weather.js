@@ -19,6 +19,7 @@ function describe(code, day) {
 async function locate(city) {
   if (place?.query === city) return place;
   const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: city, count: 1 })}`);
+  if (!r.ok) throw new Error("Location lookup: HTTP " + r.status);
   const hit = (await r.json()).results?.[0];
   place = hit ? { query: city, name: hit.name, lat: hit.latitude, lon: hit.longitude } : null;
   return place;
@@ -43,11 +44,14 @@ function poll(city, unit, onWeather) {
     try {
       const p = await locate(city);
       if (!p) return publish({ error: `Couldn't find "${city}". Check weatherCity in settings.` });
-      const q = new URLSearchParams({ latitude: p.lat, longitude: p.lon, current: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m", hourly: "temperature_2m,weather_code,is_day", daily: "weather_code,temperature_2m_max,temperature_2m_min", forecast_days: 5, timezone: "auto", temperature_unit: unit === "F" ? "fahrenheit" : "celsius" });
-      const data = await (await fetch(`https://api.open-meteo.com/v1/forecast?${q}`)).json(), c = data.current;
+      const q = new URLSearchParams({ latitude: p.lat, longitude: p.lon, current: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m", hourly: "temperature_2m,weather_code,is_day", daily: "weather_code,temperature_2m_max,temperature_2m_min", forecast_days: 5, timezone: "auto", temperature_unit: unit === "F" ? "fahrenheit" : "celsius", wind_speed_unit: unit === "F" ? "mph" : "kmh" });
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
+      if (!r.ok) throw new Error("Forecast: HTTP " + r.status);
+      const data = await r.json(), c = data.current;
+      if (!c || !Number.isFinite(c.temperature_2m)) throw new Error("Invalid weather response");
       const [icon, label] = describe(c.weather_code, c.is_day === 1);
-      publish({ place: p.name, temp: Math.round(c.temperature_2m), unit: unit === "F" ? "F" : "C", icon, label, humidity: c.relative_humidity_2m, wind: Math.round(c.wind_speed_10m), ...forecast(data) });
-    } catch (e) { console.warn("weather", e.message); }
+      publish({ place: p.name, temp: Math.round(c.temperature_2m), unit: unit === "F" ? "F" : "C", icon, label, humidity: c.relative_humidity_2m, wind: Math.round(c.wind_speed_10m), windUnit: unit === "F" ? "mph" : "km/h", ...forecast(data) });
+    } catch (e) { publish({ error: "Couldn't refresh weather: " + e.message }); }
   };
   run();
   timer = setInterval(run, 15 * 60 * 1000);
@@ -59,7 +63,7 @@ const CACHE_MS = 6 * 60 * 60 * 1000;
 function fromCache(text, city, unit, now = Date.now()) {
   try {
     const c = JSON.parse(text);
-    if (c && c.city === city && c.unit === unit && now - c.at >= 0 && now - c.at < CACHE_MS && c.w && !c.w.error) return { ...c.w, cached: c.at };
+    if (c && c.city === city && c.unit === unit && now - c.at >= 0 && now - c.at < CACHE_MS && c.w && !c.w.error) return { ...c.w, cached: c.at, stale: now - c.at >= 3600e3, ...(c.w.windUnit ? {} : { wind: undefined }) };
   } catch {}
   return null;
 }

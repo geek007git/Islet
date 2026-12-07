@@ -301,7 +301,7 @@ window.bridge.onTimerLabel(l => { timerLabel = l || "Timer"; });
 window.bridge.onStopwatch(t => { stopwatchStart = t || 0; render(); });
 let sideLink = null; // the meeting the right-hand text would join
 $("side").onclick = () => { if (sideLink) window.bridge.joinMeeting(sideLink); };
-window.bridge.onCalendar(ev => { event = ev; render(); });
+window.bridge.onCalendar(ev => { event = ev?.error ? null : ev; $("side").title = ev?.error || ""; render(); });
 let eventPeeked = null;
 
 // ---- music ----
@@ -660,7 +660,7 @@ function render() {
   }
   if (!side && event) {
     const mins = Math.round((event.start - now) / 60000);
-    if (mins < -5) event = null;
+    if (now >= event.start + 10 * 60000) event = null;
     else {
       const when = mins <= 0 ? "now" : mins < 60 ? `in ${mins}m` : new Date(event.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       side = `${event.title} ${when}`;
@@ -673,7 +673,7 @@ function render() {
   // nothing else to say: the weather
   if (!side && wx) side = wx.error ? "" : `${wx.icon} ${wx.temp}°${wx.unit}`;
   setText($("side"), side);
-  $("side").title = joinable ? `Join ${event.title}` : wx && !wx.error ? `${wx.label}, ${wx.temp}°${wx.unit} in ${wx.place}` : wx?.error || "";
+  $("side").title = joinable ? `Join ${event.title}` : wx && !wx.error ? `${wx.label}, ${wx.temp}°${wx.unit} in ${wx.place}${wx.windUnit ? `, wind ${wx.wind} ${wx.windUnit}` : ""}${wx.stale ? " (stale forecast)" : wx.cached ? " (cached forecast)" : ""}` : wx?.error || "";
   $("side").classList.toggle("soon", soon);
   $("side").classList.toggle("join", !!joinable);
   sideLink = joinable;

@@ -26,9 +26,9 @@ test("weather: a reply for the old city is dropped after turning it off", async 
   const wx = require("../src/weather"), got = [];
   wx.poll("Old city", "C", w => got.push(w));
   wx.poll("", "C", w => got.push(w));
-  waiting[0].resolve({ json: async () => ({ results: [{ name: "Old city", latitude: 1, longitude: 2 }] }) });
+  waiting[0].resolve({ ok: true, json: async () => ({ results: [{ name: "Old city", latitude: 1, longitude: 2 }] }) });
   await tick(); await tick();
-  if (waiting[1]) waiting[1].resolve({ json: async () => ({ current: { temperature_2m: 30, weather_code: 0, is_day: 1 } }) });
+  if (waiting[1]) waiting[1].resolve({ ok: true, json: async () => ({ current: { temperature_2m: 30, weather_code: 0, is_day: 1 } }) });
   await tick(); await tick();
   assert.deepStrictEqual(got, [null]);
 });
@@ -37,9 +37,9 @@ test("weather: the current city still gets its reply", async () => {
   const waiting = deferredFetch();
   const wx = require("../src/weather"), got = [];
   wx.poll("Chennai", "C", w => got.push(w));
-  waiting[0].resolve({ json: async () => ({ results: [{ name: "Chennai", latitude: 13, longitude: 80 }] }) });
+  waiting[0].resolve({ ok: true, json: async () => ({ results: [{ name: "Chennai", latitude: 13, longitude: 80 }] }) });
   await tick(); await tick();
-  waiting[1].resolve({ json: async () => ({ current: { temperature_2m: 30.4, weather_code: 0, is_day: 1 } }) });
+  waiting[1].resolve({ ok: true, json: async () => ({ current: { temperature_2m: 30.4, weather_code: 0, is_day: 1 } }) });
   await tick(); await tick();
   assert.strictEqual(got[0].place, "Chennai");
   assert.strictEqual(got[0].temp, 30);

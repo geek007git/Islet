@@ -915,7 +915,9 @@ function openSettings() {
   windowGuard.guard(settingsWin, settingsPage);
   settingsWin.loadFile(settingsPage);
 }
-const settingsView = () => ({ ...config, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
+let calendarState = null;
+function publishCalendar(ev) { calendarState = ev; send("calendar", ev); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("calendarStatus", ev); }
+const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
 // custom pet: pick a Codex Pets pack (.zip or pet.json) the user downloaded; it is checked and copied into userData/pets
 ipcMain.handle("settings:pickPet", async () => {
   const r = await dialog.showOpenDialog(settingsWin, { title: "Choose a pet", properties: ["openFile"], filters: [{ name: "Pet (zip or pet.json)", extensions: ["zip", "json"] }] });
@@ -1072,7 +1074,7 @@ let applied = null;
 function applyServices() {
   const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, focusDnd: config.focusDnd };
   if (!applied) { applied = now; return; } // first run: started by did-finish-load / startDownloads()
-  if (now.ics !== applied.ics) calendar.poll(config.calendarIcsUrl, ev => send("calendar", ev));
+  if (now.ics !== applied.ics) calendar.poll(config.calendarIcsUrl, publishCalendar);
   if (now.wx !== applied.wx) startWeather();
   if (now.dl !== applied.dl) startDownloads();
   if (now.shots !== applied.shots) startScreenshots();
@@ -1298,7 +1300,7 @@ app.whenReady().then(() => {
     sendClips();
     send("devices", btDevices);
     send("notes", loadNotes(app.getPath("userData")));
-    calendar.poll(config.calendarIcsUrl, ev => send("calendar", ev));
+    calendar.poll(config.calendarIcsUrl, publishCalendar);
     startWeather();
   });
   startDownloads();
