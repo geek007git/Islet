@@ -380,3 +380,5 @@ Issues and pull requests are welcome. See the [contributing guide](CONTRIBUTING.
 **Islet** · A product by [LoopFound](https://www.loopfound.in) · Free and open source under [MIT](LICENSE) · Guide PDF © 2026 Gopinath, all rights reserved
 
 </div>
+
+Clipboard history honours password-manager privacy markers. Each row has a keyboard-accessible Pin/Unpin button; its pressed state is exposed to assistive technology.
