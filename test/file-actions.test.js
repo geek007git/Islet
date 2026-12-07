@@ -75,3 +75,30 @@ test("on Windows the real helper resizes without blocking the event loop (#253)"
     assert.ok(!fs.existsSync(path.join(d, "missing.png")));
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test("failed and timed-out ZIPs remove their temporary output and retain the source (#328, #329)", async () => {
+  const fs=require("fs"), os=require("os"), dir=fs.mkdtempSync(path.join(os.tmpdir(),"islet-zip-"));
+  try {
+    const src=path.join(dir,"source.txt"), out=path.join(dir,"source.zip"); fs.writeFileSync(src,"keep");
+    for (const timeout of [false,true]) {
+      const exec=(cmd,args,opts,done)=>{ fs.writeFileSync(opts.env.ISLET_OUT,"partial"); done({killed:timeout,message:"failed"},"",timeout?"":"disk full"); };
+      await assert.rejects(fa.zip(src,out,exec), timeout ? /timed out/ : /disk full/);
+      assert.deepStrictEqual(fs.readdirSync(dir), ["source.txt"]);
+    }
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+test("ZIP includes a hidden file and folder and preserves the top folder (#302)", {skip:process.platform!=="win32"}, async () => {
+  const fs=require("fs"), os=require("os"), cp=require("child_process"), dir=fs.mkdtempSync(path.join(os.tmpdir(),"islet-zip-"));
+  try {
+    const src=path.join(dir,"project"), out=path.join(dir,"project.zip"); fs.mkdirSync(src); fs.writeFileSync(path.join(src,".env"),"keep");
+    fs.mkdirSync(path.join(src,".hidden")); fs.writeFileSync(path.join(src,".hidden","a.txt"),"keep");
+    cp.execFileSync("attrib",["+h",path.join(src,".env")],{windowsHide:true});
+    cp.execFileSync("attrib",["+h",path.join(src,".hidden")],{windowsHide:true});
+    await fa.zip(src,out);
+    const script='Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead($env:ISLET_ZIP); try { $z.Entries.FullName | ConvertTo-Json -Compress } finally { $z.Dispose() }';
+    const names=JSON.parse(cp.execFileSync("powershell.exe",["-NoProfile","-Command",script],{env:{...process.env,ISLET_ZIP:out},windowsHide:true,encoding:"utf8"}));
+    assert.ok(names.some(n=>n.replaceAll(String.fromCharCode(92),"/")==="project/.env"));
+    assert.ok(names.some(n=>n.replaceAll(String.fromCharCode(92),"/")==="project/.hidden/a.txt"));
+    const single=await fa.run(path.join(src,".env"),"zip"); assert.ok(fs.existsSync(single));
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});

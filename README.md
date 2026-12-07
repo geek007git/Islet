@@ -380,3 +380,5 @@ Issues and pull requests are welcome. See the [contributing guide](CONTRIBUTING.
 **Islet** · A product by [LoopFound](https://www.loopfound.in) · Free and open source under [MIT](LICENSE) · Guide PDF © 2026 Gopinath, all rights reserved
 
 </div>
+
+The shelf holds the newest 12 items and reports when older entries are removed; the original files stay on disk. Entries on disconnected drives remain until the drive returns. ZIP actions include hidden files and folders and remove incomplete output on errors or timeout.

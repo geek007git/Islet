@@ -774,20 +774,27 @@ const dragIcons = new Map();
 // paths whose icon is still loading: a second add of the same file waits its turn,
 // and removing it meanwhile cancels the add
 const shelfPending = new Set();
-async function shelfAdd(paths) {
+const shelfOffline = p => { const root = path.parse(p).root; return !!root && !fs.existsSync(root); };
+async function shelfAdd(paths, restore = false) {
+  let added = 0;
   for (const p of paths) {
-    if (!p || shelf.some(f => f.path === p) || shelfPending.has(p) || !fs.existsSync(p)) continue;
+    if (!p || shelf.some(f => f.path === p) || shelfPending.has(p) || (!fs.existsSync(p) && !(restore && shelfOffline(p)))) continue;
     shelfPending.add(p);
     let img = null;
     try { img = await app.getFileIcon(p, { size: "normal" }); } catch {}
     if (!shelfPending.delete(p) || shelf.some(f => f.path === p)) continue;
     dragIcons.set(p, img);
-    shelf.push({ path: p, name: path.basename(p), icon: img?.toDataURL() || null });
+    shelf.push({ path: p, name: path.basename(p), icon: img?.toDataURL() || null, unavailable: !fs.existsSync(p) });
+    added++;
   }
   saveShelf();
+  if (!restore && paths.length > 12) send("shelfNotice", "Added " + Math.min(added, 12) + " of " + paths.length + " selected files (shelf limit: 12). Originals remain on disk.");
 }
 function saveShelf() {
-  shelf = shelf.filter(f => fs.existsSync(f.path)).slice(-12);
+  const kept = shelf.filter(f => fs.existsSync(f.path) || shelfOffline(f.path));
+  const removed = kept.slice(0, Math.max(0, kept.length - 12));
+  shelf = kept.slice(-12).map(f => ({ ...f, unavailable: !fs.existsSync(f.path) }));
+  if (removed.length) send("shelfNotice", "Shelf full: removed " + removed.length + " " + (removed.length === 1 ? removed[0].name : "older items") + ". The files remain on disk.");
   // icons live exactly as long as their file is on the shelf (removed, evicted or deleted on disk)
   const live = new Set(shelf.map(f => f.path));
   for (const p of dragIcons.keys()) if (!live.has(p)) dragIcons.delete(p);
@@ -798,7 +805,7 @@ async function loadShelf() {
   shelf = [];
   const paths = readShelf(shelfPath());
   // nothing usable: shelf.json stays as it is until the shelf next changes
-  if (paths.length) await shelfAdd(paths);
+  if (paths.length) await shelfAdd(paths, true);
 }
 ipcMain.on("shelfAdd", (_, paths) => shelfAdd(Array.isArray(paths) ? paths : []));
 ipcMain.on("shelfPick", async () => {
@@ -808,7 +815,7 @@ ipcMain.on("shelfPick", async () => {
 ipcMain.on("shelfRemove", (_, p) => { shelfPending.delete(p); shelf = shelf.filter(f => f.path !== p); saveShelf(); });
 ipcMain.on("shelfOpen", (_, p) => { if (shelf.some(f => f.path === p)) shell.showItemInFolder(p); });
 ipcMain.on("shelfDrag", (e, p) => {
-  if (!shelf.some(f => f.path === p)) return;
+  if (!shelf.some(f => f.path === p) || !fs.existsSync(p)) return;
   const icon = dragIcons.get(p);
   e.sender.startDrag({ file: p, icon: icon && !icon.isEmpty() ? icon : nativeImage.createFromDataURL(EMPTY_PNG) });
 });
@@ -1315,6 +1322,7 @@ app.whenReady().then(() => {
   setInterval(sendDnd, 30000); // schedule edges
   setInterval(() => pollClipboard().catch(e => console.warn("clipboard", e.message)), 1000);
   loadShelf().catch(e => console.warn("shelf", e.message));
+  setInterval(() => { if (shelf.some(f => f.unavailable !== !fs.existsSync(f.path))) saveShelf(); }, 10000);
   applyBanners();
   notifications.watch(async ({ aumid, xml, tag, group, ...n }) => {
     if (aumid && bannersSaved && !(aumid in bannersSaved)) applyBanners([aumid]); // an app seen for the first time

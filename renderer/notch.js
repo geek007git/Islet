@@ -1279,6 +1279,7 @@ $("notesText").oninput = () => { clearTimeout(notesSave); notesSave = setTimeout
 $("notesErr").onclick = saveNotesNow;
 $("notesClear").onclick = () => { $("notesText").value = ""; saveNotesNow(); };
 
+window.bridge.onShelfNotice(msg => toast({ app: "Shelf", title: msg }));
 window.bridge.onShelf(files => {
   $("shelfEmpty").hidden = files.length > 0;
   $("shelfList").replaceChildren(...files.map(f => {
@@ -1289,7 +1290,10 @@ window.bridge.onShelf(files => {
     b.title = `${f.name}\nDrag out to use it, double-click to show in folder, right-click to resize, convert or compress`;
     if (f.icon) b.append(Object.assign(document.createElement("img"), { src: f.icon, alt: "" }));
     b.append(Object.assign(document.createElement("span"), { textContent: f.name }));
-    b.ondragstart = e => { e.preventDefault(); window.bridge.shelfDrag(f.path); };
+    b.classList.toggle("unavailable", !!f.unavailable);
+    b.title = f.unavailable ? f.name + " (drive unavailable)" : f.name;
+    b.draggable = !f.unavailable;
+    b.ondragstart = e => { e.preventDefault(); if (!f.unavailable) window.bridge.shelfDrag(f.path); };
     b.ondblclick = () => window.bridge.shelfOpen(f.path);
     b.oncontextmenu = e => { e.preventDefault(); window.bridge.shelfMenu(f.path); };
     const x = Object.assign(document.createElement("button"), { className: "x", textContent: "✕", title: `Remove ${f.name} from shelf` });
