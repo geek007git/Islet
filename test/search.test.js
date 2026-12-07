@@ -54,6 +54,16 @@ test("letters in order only count when they are close together", () => {
   assert.strictEqual(score("ab", "a big banana"), 0); // two letters are too loose to guess
 });
 
+test("a later close fuzzy match survives an earlier distant partial match (#281)", () => {
+  for (const title of ["very long prefix then acrobat", "a very long prefix then acrobat", "ac very long prefix then acrobat"]) {
+    assert.strictEqual(score("acbt", title), 40, title);
+    assert.deepStrictEqual(rank("acbt", [{ title }]), [{ title }]);
+  }
+  assert.strictEqual(score("acbt", "a very long c then b then t"), 0);
+  assert.strictEqual(score("aab", "a very long prefix then axab"), 40);
+  assert.strictEqual(score("aab", "ab"), 0, "one letter cannot match twice");
+});
+
 test("Start apps keep Store apps, drop junk and bad rows, and handle a single app", () => {
   const apps = appsFromStartApps([{ Name: "Notepad", AppID: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App" }, { Name: "Uninstall Foo", AppID: "x" }, { Name: "notepad", AppID: "y" }, { Name: "", AppID: "z" }, null, { Name: "Calculator" }]);
   assert.deepStrictEqual(apps, [{ name: "Notepad", appId: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App" }]);
