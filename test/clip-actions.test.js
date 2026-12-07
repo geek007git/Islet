@@ -67,3 +67,20 @@ test("formatting JSON never changes a number (#252)", () => {
   assert.strictEqual(run("jsonMin", '{"a": 1, "b": [true, null, "x"]}'), '{"a":1,"b":[true,null,"x"]}');
   assert.strictEqual(run("jsonMin", '[1, 2'), null);
 });
+
+test("line actions keep LF or CRLF and a final newline (#283)", () => {
+  for (const eol of ["\n", "\r\n"]) {
+    for (const end of ["", eol]) {
+      assert.strictEqual(run("sortLines", ["b", "a", "c"].join(eol) + end), ["a", "b", "c"].join(eol) + end);
+      assert.strictEqual(run("uniqLines", ["b", "a", "b"].join(eol) + end), ["b", "a"].join(eol) + end);
+    }
+    assert.strictEqual(run("sortLines", ["b", "", "a", ""].join(eol)), ["", "a", "b", ""].join(eol), "internal blank lines still sort");
+    assert.strictEqual(run("uniqLines", ["b", "", "b", "", "a", ""].join(eol)), ["b", "", "a", ""].join(eol), "internal blank lines are deduplicated");
+    for (const text of ["a" + eol, ["a", "b", ""].join(eol)]) {
+      assert.strictEqual(run("sortLines", text), null, "sorted text stays unchanged");
+      assert.strictEqual(run("uniqLines", text), null, "unique text stays unchanged");
+      const ids = available(text).map(a => a.id);
+      assert.ok(!ids.includes("sortLines") && !ids.includes("uniqLines"), "no-op actions stay hidden");
+    }
+  }
+});
