@@ -11,7 +11,7 @@ const CHECKS = {
   // the theme trims userName and customPet names a pets folder: a number or object there broke startup (#200)
   userName: text, customPet: text,
   displayId: v => v === null || number(v),
-  notifications: bool, hideInFullscreen: bool, lyrics: bool, dnd: bool, clipboardHistory: bool, volumeHud: bool, focusDnd: bool, universalSearch: bool,
+  notifications: bool, githubNotify: bool, githubLive: bool, hideInFullscreen: bool, lyrics: bool, dnd: bool, clipboardHistory: bool, volumeHud: bool, focusDnd: bool, universalSearch: bool,
   idleHide: bool, hideWindowsBanners: bool, screenshotShelf: bool, agentUpdates: bool, powerAnim: bool, pet: bool,
   permissionWaitSeconds: v => number(v) && v >= 0 && v <= 24,
   dndFrom: time, dndTo: time, dndSkipUntil: number,
