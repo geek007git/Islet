@@ -64,16 +64,15 @@ async function shortcutFor(name) {
   return null;
 }
 
-// known-folder GUID prefixes Windows uses in AUMIDs of plain exes
-const KNOWN_FOLDERS = { "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}": process.env.WINDIR + "\\System32", "{6D809377-6AF0-444B-8957-A3773F02200E}": process.env.ProgramFiles, "{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}": process.env["ProgramFiles(x86)"] };
+const { knownFolderPath } = require("./known-folders");
 
 async function resolve(aumid, xml) {
   // Phone Link: the phone app's own icon is a file in the toast
   const phoneIcon = xml.match(/src="file:\/\/\/([^"]+app_icons[^"]+)"/)?.[1];
   if (phoneIcon) return fromFile(decodeURIComponent(phoneIcon));
 
-  const guid = aumid.match(/^(\{[0-9A-F-]+\})\\(.+)$/i);
-  if (guid && KNOWN_FOLDERS[guid[1].toUpperCase()]) return fromShell(path.join(KNOWN_FOLDERS[guid[1].toUpperCase()], guid[2]));
+  const exe = knownFolderPath(aumid);
+  if (exe) return fromShell(exe);
 
   const idx = await loadIndex();
   if (aumid.includes("!")) {

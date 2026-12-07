@@ -49,3 +49,9 @@ test("unplugging the chosen monitor moves the notch to the primary", () => {
   t.fire();
   assert.strictEqual(t.last().x, (1920 - 672) / 2);
 });
+
+test("top taskbar work area moves the notch down while retaining monitor centering (#333)", () => {
+  let top=48;const d=()=>({...display(2,1920,1920),workArea:{x:1920,y:top,width:1920,height:1032}});
+  const t=setup(()=>[d()],d);t.fire();assert.strictEqual(t.last().y,48);assert.strictEqual(t.last().x,1920+(1920-672)/2);
+  top=0;t.fire();assert.strictEqual(t.last().y,0);
+});

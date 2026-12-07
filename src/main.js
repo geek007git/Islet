@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const spotify = require("./spotify-web");
+const { knownFolderPath } = require("./known-folders");
 const notifications = require("./notifications");
 const calendar = require("./calendar");
 const icons = require("./icons");
@@ -104,9 +105,9 @@ function targetDisplay() {
   return screen.getAllDisplays().find(d => d.id === config.displayId) || screen.getPrimaryDisplay();
 }
 function placeWindow() {
-  const { bounds } = targetDisplay();
+  const { bounds, workArea } = targetDisplay();
   const W = Math.round(BASE_W * scale()), H = Math.round(BASE_H * scale());
-  win.setBounds({ x: Math.round(bounds.x + (bounds.width - W) / 2), y: bounds.y, width: W, height: H });
+  win.setBounds({ x: Math.round(bounds.x + (bounds.width - W) / 2), y: workArea?.y ?? bounds.y, width: W, height: H });
   win.webContents.setZoomFactor(scale());
   appliedShape = null; applyShape(); // a new size or zoom moves the notch's pixels
 }
@@ -498,6 +499,7 @@ function startBridge() {
   }
   // hooks from before 2.3.2 gave permission requests only 5 s; raise Islet's own to 30 s
   bridge.fixPermissionTimeouts();
+  bridge.fixShellMatchers();
   // test/build status came later still: add the PreToolUse hook for people who kept the others
   const buildFlag = path.join(app.getPath("userData"), "build-hooks-set");
   if (!fs.existsSync(buildFlag) && bridge.installedBefore()) {
@@ -522,9 +524,10 @@ ipcMain.on("openNotification", (_, id) => {
   if (!t) return;
   if (t.file) shell.showItemInFolder(t.file);
   else if (t.url && /^(https?|ms-[\w-]+|whatsapp|tg|slack|discord|msteams|mailto):/i.test(t.url)) shell.openExternal(t.url);
-  // AUMIDs (Store apps and Start Menu apps) open through the Apps folder
-  else if (t.aumid && !/\\/.test(t.aumid)) spawn("explorer.exe", [`shell:AppsFolder\\${t.aumid}`], { detached: true }).on("error", e => console.warn("open", e.message));
-  else if (t.aumid) spawn(t.aumid.replace(/^\{[^}]+\}\\/, process.env.WINDIR + "\\System32\\"), [], { detached: true }).on("error", e => console.warn("open", e.message));
+  else if (t.aumid) {
+    const exe = knownFolderPath(t.aumid) || (!t.aumid.startsWith("{") && path.isAbsolute(t.aumid) ? t.aumid : null);
+    spawn(exe || "explorer.exe", exe ? [] : ["shell:AppsFolder" + String.fromCharCode(92) + t.aumid], { detached: true, windowsHide: true }).on("error", e => console.warn("open", e.message));
+  }
 });
 // only folders a session reported (knownCwds, filled by readClaude) are opened
 ipcMain.on("openProject", (_, cwd) => { const dir = projectToOpen(cwd, knownCwds); if (dir) shell.openPath(dir); });
@@ -598,6 +601,7 @@ const storeNotes = text => notesText = saveNotes(app.getPath("userData"), text);
 const storeSnippets = list => snippetsCache = devTools.saveSnippets(app.getPath("userData"), list);
 const saveResult = (what, fn) => { try { return { ok: true, value: fn() }; } catch (e) { console.warn(what, e.message); return { ok: false, error: e.code || e.message }; } };
 ipcMain.handle("saveNotes", (_, text) => saveResult("notes", () => storeNotes(text)));
+ipcMain.on("flushNotes", (e, text) => { e.returnValue = saveResult("notes", () => storeNotes(text)); });
 // Clipboard Actions: offer and run transforms on the full text of an item (the view is cut to 160 chars)
 ipcMain.handle("clipActions", (_, i) => clipActions.available(clipStore().text(i)));
 ipcMain.handle("runClipAction", async (_, i, id) => {
@@ -1307,7 +1311,7 @@ function makeTray() {
 
 app.whenReady().then(() => {
   loadConfig();
-  spotify.init(app.getPath("userData"));
+  spotify.init(app.getPath("userData"), () => { refreshSpotifyExtras(); buildMenu(); send("spotifyReconnect", "Spotify needs reconnecting. Choose Connect Spotify account from the tray."); });
   ipcMain.on("hover", (_, over) => { if (!shaped) win.setIgnoreMouseEvents(!over, { forward: true }); });
   welcomePending = needsWelcome(app.getPath("userData"));
   if (!welcomePending) enableLoginOnFirstRun();

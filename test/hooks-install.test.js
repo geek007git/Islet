@@ -120,3 +120,14 @@ test("current hooks and unreadable files are left alone by the timeout fix", () 
     assert.strictEqual(read(".codex/hooks.json"), before);
   });
 });
+
+test("new and existing Islet shell hooks include PowerShell without widening other hooks (#308)", () => {
+  withHome({},(bridge,read)=>{bridge.install();assert.ok(JSON.parse(read(".claude/settings.json")).hooks.PreToolUse.some(g=>g.matcher==="Bash|PowerShell"));});
+  const old={hooks:{PreToolUse:[{matcher:"Bash",hooks:[{type:"command",command:"node islet-hook.js PreToolUse"},{type:"command",command:"echo other"}]}]}};
+  withHome({".claude/settings.json":JSON.stringify(old)},(bridge,read)=>{
+    bridge.fixShellMatchers(); const groups=JSON.parse(read(".claude/settings.json")).hooks.PreToolUse;
+    assert.ok(groups.find(g=>g.matcher==="Bash").hooks.every(h=>h.command==="echo other"));
+    assert.ok(groups.find(g=>g.matcher==="Bash|PowerShell").hooks.every(h=>h.command.includes("islet-hook.js")));
+    const once=read(".claude/settings.json");bridge.fixShellMatchers();assert.strictEqual(read(".claude/settings.json"),once);
+  });
+});

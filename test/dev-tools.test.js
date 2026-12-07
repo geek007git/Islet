@@ -131,3 +131,15 @@ test("github: newer activity on a known thread alerts once (#194)", () => {
   assert.equal(gh.fresh(n("2026-11-09T10:00:00Z", "mention"), seen).length, 0);
   assert.equal(seen.get("t1"), Date.parse("2026-11-11T10:00:00Z"));
 });
+
+test("Stop requires confirmation and Cancel disarms it (#344)", async () => {
+  const fs=require("fs"),path=require("path"),vm=require("vm"),source=fs.readFileSync(path.join(__dirname,"../renderer/notch.js"),"utf8"),calls=[];
+  const nodes={tabPortsN:{},portsList:{replaceChildren(...x){this.children=x;}}};
+  const el=(tag,props={},...kids)=>({...props,kids});
+  const context={$:id=>nodes[id],el,toast(){},window:{bridge:{devPorts:async()=>[{port:3000,pid:77,name:"node.exe"}],devKill:async pid=>{calls.push(pid);return true;}}}};
+  vm.runInNewContext(source.slice(source.indexOf("async function drawPorts()"),source.indexOf('$("portsRefresh").onclick')),context);
+  await context.drawPorts();const row=nodes.portsList.children[0],kill=row.kids[3],cancel=row.kids[4];
+  await kill.onclick();assert.deepStrictEqual(calls,[]);assert.match(kill.textContent,/node.exe.*77.*children/);
+  cancel.onclick();await kill.onclick();assert.deepStrictEqual(calls,[]);
+  await kill.onclick();assert.deepStrictEqual(calls,[77]);
+});
