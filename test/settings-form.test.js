@@ -39,7 +39,7 @@ function open(initial) {
   const field = n => els.find(e => e.name === n);
   const change = () => listeners.formchange[0]();
   const ready = async () => { load.resolve({ weatherCity: "Chennai", downloadsFolder: "", idleHide: false, permissionWaitSeconds: 8, accent: "album", ...initial }); await tick(); };
-  return { field, change, ready, load, saves, els };
+  return { field, change, ready, load, saves, els, input: () => listeners.forminput[0]() };
 }
 const server = (values, over) => ({ weatherCity: values.weatherCity, downloadsFolder: values.downloadsFolder, idleHide: values.idleHide, permissionWaitSeconds: values.permissionWaitSeconds, accent: values.accent, ...over });
 
@@ -102,4 +102,9 @@ test("an edit made before the settings load survives, and is saved with them", a
   assert.strictEqual(f.saves.length, 1);
   assert.strictEqual(f.saves[0].values.weatherCity, "Tokyo");
   assert.strictEqual(f.saves[0].values.permissionWaitSeconds, 8);
+});
+
+test("typing a text field saves without waiting for blur (#335)", async () => {
+  const f=open(); await f.ready(); f.field("weatherCity").value="Tokyo"; f.input();
+  assert.strictEqual(f.saves[0].values.weatherCity,"Tokyo");
 });

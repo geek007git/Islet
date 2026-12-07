@@ -39,7 +39,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
     <td align="center"><img src="docs/album.png" alt="Enlarged album art over a blurred backdrop" width="340"><br><sub><b>Album view</b><br>with timed lyrics</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/search.png" alt="Alt+Space search showing the Wi-Fi settings and Wi-Fi switch results" width="440"><br><sub><b>Search</b> · Alt+Space</sub></td>
+    <td align="center" colspan="2"><img src="docs/search.png" alt="Ctrl+Alt+Space search showing the Wi-Fi settings and Wi-Fi switch results" width="440"><br><sub><b>Search</b> · Ctrl+Alt+Space</sub></td>
     <td align="center"><img src="docs/hud.png" alt="Volume HUD: a speaker icon, Volume 62% and a level bar" width="340"><br><sub><b>Volume HUD</b><br>brightness and mic too</sub></td>
   </tr>
 </table>
@@ -76,7 +76,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 | ⚡ **2.4: live activities** | GitHub Actions runs, PR checks and deploys in the pill (needs a signed-in `gh` CLI), Bluetooth connect pop-ups with battery level, smart shelf actions (resize, convert, compress, ZIP) and a much lighter idle notch. |
 | 🐾 **2.3: bring your own pet** | Load any pet in the Codex Pets format. The pet talks in the closed pill, codes along with your agent, asks when it needs you and plants a flower after focus sessions. |
 | 📱 **2.2: dock and Phone drop** | A dock with Phone drop, Links, World clock, Clipboard, Notes, Timer, Shelf, System and AI coding. Scan a QR code to move files between phone and PC over Wi-Fi. |
-| 🔎 **Search** | `Alt+Space` finds apps, files, folders, Wi-Fi and Bluetooth switches, settings, clipboard items and notes. |
+| 🔎 **Search** | `Ctrl+Alt+Space` finds apps, files, folders, Wi-Fi and Bluetooth switches, settings, clipboard items and notes. |
 | 🍅 **Focus tools** | Pomodoro and stopwatch from the tray. Do Not Disturb turns on by itself during focus. |
 | 🔊 **Volume, brightness and mic HUD** | Level bars and clean icons in the notch; a muted mic gets its own red toast. |
 | 🌌 **Black hole charger animation** | Interstellar-style, when the charger goes in or out. Cinematic, Subtle or off. |
@@ -154,7 +154,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 <td valign="top">
 
 ### 🧰 Tools
-- **Search** (`Alt+Space`): apps, files, Wi-Fi and Bluetooth, clipboard, notes
+- **Search** (`Ctrl+Alt+Space`): apps, files, Wi-Fi and Bluetooth, clipboard, notes
 - Clipboard history: 20 texts with pins and search
 - Quick notes, saved as you type
 - File shelf: drop files in, drag them out
@@ -230,7 +230,7 @@ On first run, a welcome screen asks about **Start with Windows**, notifications 
 | Action | How |
 |---|---|
 | Open / close | Hover the notch / move away or click elsewhere |
-| Search | `Alt+Space`, then type; arrow keys move, Enter opens, Esc closes |
+| Search | `Ctrl+Alt+Space`, then type; arrow keys move, Enter opens, Esc closes |
 | Cycle pill → open → hidden | `Ctrl+Alt+N` |
 | Next monitor | `Ctrl+Alt+M`, or tray → **Show on screen** |
 | Volume / seek | Scroll over the music side / click the progress bar |
@@ -298,7 +298,7 @@ Stored in `%APPDATA%\islet\config.json` and edited from the settings window. Han
 | `clipboardHistory` | `true` | Keep the last 20 copied texts (pinned ones are saved) |
 | `volumeHud` | `true` | Show volume, brightness and microphone mute changes in the notch |
 | `focusDnd` | `true` | Turn on Do Not Disturb during Pomodoro focus |
-| `universalSearch` | `true` | Alt+Space search; turn off to free the hotkey |
+| `universalSearch` | `true` | Ctrl+Alt+Space search; turn off to free the hotkey |
 | `displayId` | `null` | Screen to show on (set by `Ctrl+Alt+M` or the tray) |
 | `spotifyClientId` | `""` | Optional Spotify Web API (Premium only) |
 
@@ -314,7 +314,7 @@ src/main.js ── window, tray, hotkeys, powerMonitor, config, IPC
  ├─ system.ps1            mic / camera / screen use, fullscreen detection
  ├─ volume-hud.ps1        volume, mute, microphone mute and brightness changes
  ├─ radios.ps1            Wi-Fi and Bluetooth on / off (Windows radio API)
- ├─ search.js             Alt+Space matching, app / file index, commands
+ ├─ search.js             Ctrl+Alt+Space matching, app / file index, commands
  ├─ pomodoro.js  clip-history.js  notes.js  volume-hud.js
  ├─ notifications.js      reads wpndatabase.db (node:sqlite, read-only); toggles banners
  ├─ icons.js              real app logos (Store manifests, shortcuts, exe icons)
@@ -380,3 +380,5 @@ Issues and pull requests are welcome. See the [contributing guide](CONTRIBUTING.
 **Islet** · A product by [LoopFound](https://www.loopfound.in) · Free and open source under [MIT](LICENSE) · Guide PDF © 2026 Gopinath, all rights reserved
 
 </div>
+
+Search now uses Ctrl+Alt+Space for existing and new users, leaving Alt+Space available to Windows. Settings includes separate GitHub notification and live-activity switches; each applies without a restart. Text edits save while typing and flush before Settings closes.

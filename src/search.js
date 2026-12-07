@@ -78,6 +78,22 @@ function scanStartMenu(dirs, depth = 3) {
   return appsFromLinks(out);
 }
 
+// The background Start Menu scan never blocks a search keystroke.
+async function scanStartMenuAsync(dirs, depth = 3) {
+  const out = [];
+  const walk = async (dir, left) => {
+    let entries;
+    try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { if (left > 0) await walk(full, left - 1); }
+      else if (/\.lnk$/i.test(e.name)) out.push(full);
+    }
+  };
+  for (const dir of dirs) await walk(dir, depth);
+  return appsFromLinks(out);
+}
+
 // File and folder names under the given folders, for searching by name. Skips hidden folders and
 // bulky ones, goes at most `depth` folders down and stops at `max` entries so a huge disk can't stall it.
 const SKIP_DIRS = new Set(["node_modules", "appdata", "$recycle.bin", "__pycache__", "venv", "cache", "temp"]);
@@ -125,4 +141,4 @@ const TOOLS = [
   ["aiPanel", "AI coding", ["claude", "codex", "agent"]], ["devPanel", "Dev", ["git", "ports", "snippets", "jwt", "json", "decode"]],
 ].map(([panel, title, keywords]) => ({ id: "tool:" + panel, title, sub: "Islet tool", keywords, panel }));
 
-module.exports = { scanFiles, withFiles, score, rank, appsFromLinks, appsFromStartApps, scanStartMenu, COMMANDS, TOOLS };
+module.exports = { scanFiles, withFiles, score, rank, appsFromLinks, appsFromStartApps, scanStartMenu, scanStartMenuAsync, COMMANDS, TOOLS };

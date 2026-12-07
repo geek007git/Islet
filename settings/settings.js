@@ -12,7 +12,7 @@ const snapshot = () => new Map([...form.querySelectorAll("[name]")].map(el => [e
 function fill(s, since) {
   const fresh = el => read(el) === since.get(el);
   for (const el of form.querySelectorAll("[name]")) {
-    if (!fresh(el)) continue;
+    if (!fresh(el) || (document.activeElement === el && el.type === "text")) continue;
     const v = s[el.name];
     if (el.type === "checkbox") el.checked = !!v;
     else if (el.type !== "radio" && v !== undefined && v !== null) el.value = v;
@@ -47,6 +47,13 @@ async function save() {
 }
 // before the settings have loaded the form is mostly empty: saving it would wipe them
 form.addEventListener("change", () => { if (loaded) save(); else changedEarly = true; });
+let inputDirty = false;
+form.addEventListener("input", () => { inputDirty = true; if (loaded) save(); else changedEarly = true; });
+window.addEventListener?.("beforeunload", e => {
+  if (!loaded || !inputDirty) return;
+  const result = window.settings.saveSync(collect());
+  if (!result.ok) { e.preventDefault(); e.returnValue = false; status.textContent = "Couldn't save: " + result.error; }
+});
 // picking a colour means using it
 field("accentColor").addEventListener("input", () => { form.querySelector('[name="accentMode"][value="fixed"]').checked = true; });
 

@@ -8,6 +8,7 @@ let track = null, lastArt = null, extras = { connected: false };
 let sessions = [], pinned = null;       // Claude projects; pinned = project the user picked
 let timerEnd = 0, timerLabel = "Timer", stopwatchStart = 0, event = null, volShownUntil = 0, volume = null;
 let wx = null, dls = [];             // weather, downloads in progress
+let searchOwnsFocus = false;
 let theme = { accent: "album", idleHide: false };
 // set from the system line further down, read by the first render() while the page loads
 let fgApp = "", privUse = [];
@@ -16,6 +17,7 @@ let likedAt = 0, doneAt = 0, plugAt = 0, openedAt = 0, dndOn = false;
 
 // ---- open / close; window is click-through except over the notch ----
 function setOpen(o) {
+  if (!o && searchOwnsFocus) { searchOwnsFocus = false; window.bridge.closeSearch?.(); }
   const was = notch.classList.contains("open");
   if (o && !was) { openedAt = Date.now(); prefetchQuick(); notch.classList.add("hopin"); setTimeout(() => notch.classList.remove("hopin"), 700); }
   if (!o && was) setTimeout(() => { if (pillClosed() && !notch.classList.contains("showtime")) petScene("jumpout"); }, 450); // once the pill has shrunk back
@@ -1174,7 +1176,7 @@ new MutationObserver(() => { if (!notch.classList.contains("open")) showPanel(nu
   .observe(notch, { attributes: true, attributeFilter: ["class"] });
 
 // ---- search: Alt+Space opens it; apps, Wi-Fi / Bluetooth, clipboard items and notes ----
-let searchHits = [], searchPick = 0, searchSeq = 0;
+let searchHits = [], searchPick = 0, searchSeq = 0, searchQuery = null, searchPending = null;
 function drawSearch() {
   const typed = $("searchInput").value.trim() !== "";
   $("searchEmpty").hidden = searchHits.length > 0;
@@ -1190,11 +1192,14 @@ function drawSearch() {
     return li;
   }));
 }
-async function runSearch() {
+function runSearch() {
   const q = $("searchInput").value, seq = ++searchSeq;
-  const hits = q.trim() ? await window.bridge.search(q) : [];
-  if (seq !== searchSeq) return; // a newer keystroke is already searching
-  searchHits = hits; searchPick = 0; drawSearch();
+  searchPending = (async () => {
+    const hits = q.trim() ? await window.bridge.search(q) : [];
+    if (seq !== searchSeq) return;
+    searchQuery = q; searchHits = hits; searchPick = 0; searchPending = null; drawSearch();
+  })();
+  return searchPending;
 }
 function chooseSearch(i) {
   const h = searchHits[i];
@@ -1205,21 +1210,26 @@ function chooseSearch(i) {
   showPanel(null); setOpen(false);
 }
 $("searchInput").oninput = runSearch;
-$("searchInput").onkeydown = e => {
+$("searchInput").onkeydown = async e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     if (searchHits.length) searchPick = (searchPick + (e.key === "ArrowDown" ? 1 : searchHits.length - 1)) % searchHits.length;
     drawSearch();
-  } else if (e.key === "Enter") { e.preventDefault(); chooseSearch(searchPick); }
+  } else if (e.key === "Enter") { e.preventDefault();
+    const q = $("searchInput").value, seq = searchSeq;
+    if (searchPending) await searchPending;
+    else if (searchQuery !== q) await runSearch();
+    if ($("searchInput").value === q && searchQuery === q && searchSeq >= seq && openPanel === "searchPanel") chooseSearch(searchPick); }
 };
 window.bridge.onSearch(() => {
+  searchOwnsFocus = true;
   notch.classList.remove("hidden");
   setOpen(true);
   if ($("searchPanel").hidden) showPanel("searchPanel");
-  $("searchInput").value = ""; searchHits = []; drawSearch();
+  $("searchInput").value = ""; searchHits = []; searchQuery = ""; searchPending = null; searchSeq++; drawSearch();
   $("searchInput").focus();
 });
-OPENED.searchPanel = () => { $("searchInput").value = ""; searchHits = []; drawSearch(); $("searchInput").focus(); };
+OPENED.searchPanel = () => { $("searchInput").value = ""; searchHits = []; searchQuery = ""; searchPending = null; searchSeq++; drawSearch(); $("searchInput").focus(); };
 window.bridge.onSearchDone(msg => toast({ hud: "search", app: "Search", svg: hudSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), color: "#3a3a3c", title: msg, ms: 1800 }));
 
 let clipItems = [];

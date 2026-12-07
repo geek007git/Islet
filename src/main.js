@@ -65,7 +65,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true };
+const DEFAULTS = { spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -589,8 +589,13 @@ async function pollClipboard() {
 ipcMain.on("copyClip", (_, i) => { const t = clipStore().text(i); if (t !== undefined) { lastClip = t; clipboard.writeText(t).catch(e => console.warn("clipboard", e.message)); } });
 ipcMain.on("pinClip", (_, i) => { clipStore().togglePin(i); sendClips(); });
 // saves answer { ok, value } or { ok: false, error } so the panel can say when an edit wasn't stored
+let notesText = null, snippetsCache = null;
+const notesValue = () => notesText ??= loadNotes(app.getPath("userData"));
+const snippetsValue = () => snippetsCache ??= devTools.loadSnippets(app.getPath("userData"));
+const storeNotes = text => notesText = saveNotes(app.getPath("userData"), text);
+const storeSnippets = list => snippetsCache = devTools.saveSnippets(app.getPath("userData"), list);
 const saveResult = (what, fn) => { try { return { ok: true, value: fn() }; } catch (e) { console.warn(what, e.message); return { ok: false, error: e.code || e.message }; } };
-ipcMain.handle("saveNotes", (_, text) => saveResult("notes", () => saveNotes(app.getPath("userData"), text)));
+ipcMain.handle("saveNotes", (_, text) => saveResult("notes", () => storeNotes(text)));
 // Clipboard Actions: offer and run transforms on the full text of an item (the view is cut to 160 chars)
 ipcMain.handle("clipActions", (_, i) => clipActions.available(clipStore().text(i)));
 ipcMain.handle("runClipAction", async (_, i, id) => {
@@ -605,15 +610,20 @@ ipcMain.on("clearClips", () => { clipStore().clear(); sendClips(); });
 
 // ---- universal search: Alt+Space finds apps, Wi-Fi / Bluetooth, clipboard items and notes ----
 let appIndex = [], appIndexAt = 0, searchResults = new Map();
+let appRefresh = null;
 function refreshApps() {
+  if (appRefresh) return appRefresh;
   appIndexAt = Date.now();
-  // Get-StartApps lists Store apps too; the shortcut scan covers us until it answers, or if it fails
-  execFile("powershell.exe", ["-NoProfile", "-Command", "Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"], { windowsHide: true, timeout: 20000, maxBuffer: 4e6 }, (err, out) => {
-    if (err) return console.warn("Get-StartApps", err.message);
-    try { const apps = universalSearch.appsFromStartApps(JSON.parse(out)); if (apps.length) appIndex = apps; } catch (e) { console.warn("Get-StartApps", e.message); }
-  });
   const menu = ["Microsoft", "Windows", "Start Menu", "Programs"];
-  appIndex = universalSearch.scanStartMenu([path.join(process.env.ProgramData || "C:\\ProgramData", ...menu), path.join(app.getPath("appData"), ...menu)]);
+  const shortcuts = universalSearch.scanStartMenuAsync([path.join(process.env.ProgramData || "C:\\ProgramData", ...menu), path.join(app.getPath("appData"), ...menu)]);
+  const startApps = new Promise(resolve => execFile("powershell.exe", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"], { windowsHide: true, timeout: 20000, maxBuffer: 4e6 }, (err, out) => {
+    try { resolve(err ? [] : universalSearch.appsFromStartApps(JSON.parse(out))); } catch { resolve([]); }
+  }));
+  appRefresh = Promise.all([shortcuts, startApps]).then(([links, apps]) => {
+    const seen = new Set();
+    appIndex = [...apps, ...links].filter(a => !seen.has(a.name.toLowerCase()) && seen.add(a.name.toLowerCase()));
+  }).catch(e => console.warn("app index", e.message)).finally(() => { appRefresh = null; });
+  return appRefresh;
 }
 let fileIndex = [];
 async function refreshFiles() {
@@ -624,12 +634,12 @@ const oneLine = s => s.replace(/\s+/g, " ").trim().slice(0, 120);
 ipcMain.handle("search", (_, q) => {
   if (typeof q !== "string" || !q.trim()) { searchResults = new Map(); return []; }
   if (Date.now() - appIndexAt > 600000) refreshApps();
-  const notes = loadNotes(app.getPath("userData")).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const notes = notesValue().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const items = [
     ...appIndex.map(a => ({ id: "app:" + (a.appId || a.file), title: a.name, sub: "App", kind: "app", file: a.file, appId: a.appId })),
     ...universalSearch.COMMANDS.map(c => ({ ...c, kind: "command" })),
     ...universalSearch.TOOLS.map(c => ({ ...c, kind: "tool" })),
-    ...devTools.loadSnippets(app.getPath("userData")).map((sn, i) => ({ id: "snip:" + i, title: sn.name, sub: "Snippet: copy", kind: "snip", text: sn.text })),
+    ...snippetsValue().map((sn, i) => ({ id: "snip:" + i, title: sn.name, sub: "Snippet: copy", kind: "snip", text: sn.text })),
     ...(config.clipboardHistory ? clipStore().view().map((c, i) => ({ id: "clip:" + i, title: oneLine(c.text), sub: "Clipboard: copy again", kind: "clip", text: clipStore().text(i) })) : []),
     ...notes.map((l, i) => ({ id: "note:" + i, title: oneLine(l), sub: "Note: copy line", kind: "note", text: l })),
   ];
@@ -739,7 +749,7 @@ ipcMain.handle("quickSet", async (_, kind, value) => {
 });
 ipcMain.on("searchRun", (_, id) => {
   const r = typeof id === "string" ? searchResults.get(id) : null;
-  if (!r) return;
+  if (!r) { send("searchDone", "That result is no longer available. Search again."); return; }
   if (r.kind === "file") shell.openPath(r.path).then(err => err && console.warn("open file", err));
   else if (r.kind === "app") {
     if (r.appId) spawn("explorer.exe", ["shell:AppsFolder" + String.fromCharCode(92) + r.appId], { detached: true, windowsHide: true }).on("error", e => console.warn("open app", e.message)).unref();
@@ -752,8 +762,11 @@ ipcMain.on("searchRun", (_, id) => {
   else if (r.radio) toggleRadio(r.radio);
 });
 // the notch only takes keys when its window has focus, and is click-through until the pointer is over it
+let searchFocused = false;
+ipcMain.on("closeSearch", () => { if (searchFocused && win && !win.isDestroyed()) win.blur(); searchFocused = false; });
 function openSearch() {
   if (!win) return;
+  searchFocused = true;
   win.setIgnoreMouseEvents(false);
   win.show();
   win.focus();
@@ -762,9 +775,9 @@ function openSearch() {
 let searchKey = false;
 function applySearchHotkey() {
   if (config.universalSearch && !searchKey) {
-    searchKey = globalShortcut.register("Alt+Space", openSearch);
-    if (!searchKey) console.warn("Alt+Space is already taken by another app");
-  } else if (!config.universalSearch && searchKey) { globalShortcut.unregister("Alt+Space"); searchKey = false; }
+    searchKey = globalShortcut.register("Control+Alt+Space", openSearch);
+    if (!searchKey) console.warn("Ctrl+Alt+Space is already taken by another app");
+  } else if (!config.universalSearch && searchKey) { globalShortcut.unregister("Control+Alt+Space"); searchKey = false; }
 }
 
 // ---- file shelf: hold files here, drag them out anywhere ----
@@ -863,17 +876,17 @@ ipcMain.handle("devKill", async (_, pid) => {
   return (await runOut("taskkill", ["/pid", String(pid), "/t", "/f"])) !== null;
 });
 ipcMain.on("devOpenPort", (_, port) => { if (Number.isInteger(port) && port > 0 && port < 65536) shell.openExternal(`http://localhost:${port}`); });
-ipcMain.handle("snippetsGet", () => devTools.loadSnippets(app.getPath("userData")));
+ipcMain.handle("snippetsGet", () => snippetsValue());
 // snippet saves answer like notes: { ok, value } or { ok: false, error }, and a failed add sends back
 // the list it meant to store, so the panel keeps the edit and can retry it (#256)
-ipcMain.handle("snippetsSave", (_, list) => saveResult("snippets", () => devTools.saveSnippets(app.getPath("userData"), list)));
+ipcMain.handle("snippetsSave", (_, list) => saveResult("snippets", () => storeSnippets(list)));
 ipcMain.on("copySnippet", (_, t) => { if (typeof t === "string" && t.length <= 4000) { lastClip = t; clipboard.writeText(t).catch(e => console.warn("clipboard", e.message)); } });
 ipcMain.handle("devDecode", async () => devTools.decode(await clipboard.readText()));
 ipcMain.handle("snippetFromClipboard", async () => {
   const dir = app.getPath("userData"), text = String(await clipboard.readText()).trim();
-  if (!text) return { ok: true, value: devTools.loadSnippets(dir) };
-  const wanted = devTools.cleanSnippets([{ name: text.split(/\r?\n/)[0].slice(0, 60), text }, ...devTools.loadSnippets(dir)]);
-  const r = saveResult("snippets", () => devTools.saveSnippets(dir, wanted));
+  if (!text) return { ok: true, value: snippetsValue() };
+  const wanted = devTools.cleanSnippets([{ name: text.split(/\r?\n/)[0].slice(0, 60), text }, ...snippetsValue()]);
+  const r = saveResult("snippets", () => storeSnippets(wanted));
   return r.ok ? r : { ...r, value: wanted };
 });
 ipcMain.on("openLink", (_, url) => { try { if (/^https?:$/.test(new URL(url).protocol)) shell.openExternal(url); } catch {} });
@@ -943,7 +956,7 @@ ipcMain.handle("settings:themeApply", (_, code) => {
   sendTheme();
   return settingsView();
 });
-ipcMain.handle("settings:save", (_, v) => {
+function saveSettings(v) {
   // only known keys, each checked; the form can't write anything else
   const str = (x, max = 2000) => (typeof x === "string" ? x.trim().slice(0, max) : "");
   const time = x => (clock(x) ? x : "");
@@ -954,7 +967,7 @@ ipcMain.handle("settings:save", (_, v) => {
     idleHide: !!v.idleHide, hideInFullscreen: !!v.hideInFullscreen,
     powerAnim: !!v.powerAnim, powerAnimStyle: v.powerAnimStyle === "subtle" ? "subtle" : "cinematic", pet: !!v.pet, userName: str(v.userName, 40),
     ...studio.clean(v),
-    notifications: !!v.notifications, hideWindowsBanners: !!v.hideWindowsBanners, dnd: !!v.dnd, dndFrom: time(v.dndFrom), dndTo: time(v.dndTo),
+    notifications: !!v.notifications, githubNotify: v.githubNotify !== false, githubLive: v.githubLive !== false, hideWindowsBanners: !!v.hideWindowsBanners, dnd: !!v.dnd, dndFrom: time(v.dndFrom), dndTo: time(v.dndTo),
     permissionWaitSeconds: Math.min(24, Math.max(0, Math.round(Number(v.permissionWaitSeconds) || 0))),
     lyrics: !!v.lyrics, spotifyClientId: str(v.spotifyClientId, 100),
     weatherCity: str(v.weatherCity, 100), weatherUnit: v.weatherUnit === "F" ? "F" : "C",
@@ -971,7 +984,9 @@ ipcMain.handle("settings:save", (_, v) => {
   if (!!v.hooks !== bridge.installed()) { try { v.hooks ? bridge.install() : bridge.uninstall(); } finally { buildMenu(); } }
   buildMenu();
   return settingsView();
-});
+}
+ipcMain.handle("settings:save", (_, v) => saveSettings(v));
+ipcMain.on("settings:saveSync", (e, v) => { try { saveSettings(v); e.returnValue = { ok: true }; } catch (err) { e.returnValue = { ok: false, error: err.message }; } });
 
 // ---- welcome window: first run changes nothing on the PC until Continue ----
 let welcomePending = false, welcomeWin = null;
@@ -1068,10 +1083,18 @@ function startWeather() {
 // restart calendar, weather and downloads when their settings differ from what they run with.
 // Compared with the last applied values, not the previous `config`: the settings window
 // replaces `config` before the file watcher fires.
+let stopGithubNotify = null, stopGithubLive = null;
+function startGithubServices() {
+  stopGithubNotify?.(); stopGithubLive?.();
+  stopGithubNotify = config.githubNotify ? githubNotify.start(list => send("github", list)) : null;
+  stopGithubLive = config.githubLive ? ghActivity.start(() => [...knownCwds], u => send("ghLive", u)) : null;
+  if (!config.githubLive) send("ghLive", { live: [], finished: [] });
+}
 let applied = null;
 function applyServices() {
-  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, focusDnd: config.focusDnd };
+  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
   if (!applied) { applied = now; return; } // first run: started by did-finish-load / startDownloads()
+  if (now.githubNotify !== applied.githubNotify || now.githubLive !== applied.githubLive) startGithubServices();
   if (now.ics !== applied.ics) calendar.poll(config.calendarIcsUrl, ev => send("calendar", ev));
   if (now.wx !== applied.wx) startWeather();
   if (now.dl !== applied.dl) startDownloads();
@@ -1296,8 +1319,9 @@ app.whenReady().then(() => {
     sendPower();
     iconFor = null; lastMediaLine = ""; readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
     sendClips();
+    if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", "Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows."); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);
-    send("notes", loadNotes(app.getPath("userData")));
+    send("notes", notesValue());
     calendar.poll(config.calendarIcsUrl, ev => send("calendar", ev));
     startWeather();
   });
@@ -1305,9 +1329,9 @@ app.whenReady().then(() => {
   startScreenshots();
   startAgentUpdates();
   // GitHub notifications through the gh CLI; quiet when gh isn't installed or signed in
-  if (config.githubNotify !== false) githubNotify.start(list => send("github", list));
+  startGithubServices();
   // Actions runs, PR checks and deployments in the repos the agents work in (#219)
-  if (config.githubLive !== false) ghActivity.start(() => [...knownCwds], u => send("ghLive", u));
+  // Started together by startGithubServices above.
   startDevices();
   applyServices(); // remember what the services started with
   setInterval(readClaude, 2000);

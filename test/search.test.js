@@ -102,3 +102,51 @@ test("a minimum score keeps loose letter matches out", () => {
   assert.deepStrictEqual(rank("wifi", items, 8, 60).map(i => i.title), ["wifi-notes.txt", "my-wifi"]);
   assert.strictEqual(rank("wifi", items).length, 3);
 });
+
+test("Start Menu links can be indexed asynchronously (#338)", async () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"islet-menu-"));
+  try {
+    fs.mkdirSync(path.join(root,"Apps")); fs.writeFileSync(path.join(root,"Apps","Caf\u00e9.lnk"),"");
+    const result=await require("../src/search").scanStartMenuAsync([root]);
+    assert.deepStrictEqual(result.map(a=>a.name),["Caf\u00e9"]);
+  } finally { fs.rmSync(root,{recursive:true,force:true}); }
+});
+{
+const vm = require("vm");
+const source=fs.readFileSync(path.join(__dirname,"../src/main.js"),"utf8");
+test("search reads notes and snippets once and updates memory only after successful saves (#338)", () => {
+  let reads=0;
+  const context={loadNotes:()=>{reads++;return "notes";},saveNotes:(dir,t)=>{if(t==="fail")throw Error("disk");return t;},app:{getPath:()=>"dir"},devTools:{loadSnippets:()=>{reads++;return [];},saveSnippets:(dir,x)=>x}};
+  const start=source.indexOf("let notesText = null"), end=source.indexOf("const saveResult",start);
+  vm.runInNewContext(source.slice(start,end)+'; globalThis.api={notesValue,snippetsValue,storeNotes,storeSnippets}',context);
+  for(let i=0;i<10;i++){ context.api.notesValue(); context.api.snippetsValue(); }
+  assert.strictEqual(reads,2); context.api.storeNotes("new"); assert.strictEqual(context.api.notesValue(),"new");
+  assert.throws(()=>context.api.storeNotes("fail")); assert.strictEqual(context.api.notesValue(),"new");
+});
+test("closing search releases keyboard focus and the default hotkey leaves Alt+Space free (#316, #332)", () => {
+  const handlers={}, keys=[], context={ipcMain:{on:(n,f)=>handlers[n]=f},win:{isDestroyed:()=>false,blur:()=>keys.push("blur"),setIgnoreMouseEvents(){},show(){},focus(){}},send(){},config:{universalSearch:true},globalShortcut:{register:k=>{keys.push(k);return true;},unregister(){}},console};
+  const start=source.indexOf("let searchFocused = false"),end=source.indexOf("// ---- file shelf:",start);
+  vm.runInNewContext(source.slice(start,end)+'; openSearch(); applySearchHotkey();',context);
+  handlers.closeSearch(); assert.deepStrictEqual(keys,["Control+Alt+Space","blur"]);
+});
+test("Enter waits for the current search and preserves an existing arrow selection (#315)", async () => {
+  const renderer=fs.readFileSync(path.join(__dirname,"../renderer/notch.js"),"utf8"), requests=[], opened=[];
+  const nodes={searchInput:{value:"n"},searchEmpty:{},searchList:{replaceChildren(){}}};
+  const context={$:id=>nodes[id],openPanel:"searchPanel",showPanel(){},setOpen(){},PANELS:[],document:{createElement:()=>({setAttribute(){},append(){}})},window:{bridge:{search:q=>new Promise(resolve=>requests.push({q,resolve})),searchRun:id=>opened.push(id)}}};
+  const start=renderer.indexOf("let searchHits = []"),end=renderer.indexOf("window.bridge.onSearch(",start);
+  vm.runInNewContext(renderer.slice(start,end),context);
+  nodes.searchInput.oninput(); nodes.searchInput.value="note"; nodes.searchInput.oninput();
+  const enter=nodes.searchInput.onkeydown({key:"Enter",preventDefault(){}});
+  requests[0].resolve([{id:"old",title:"old"}]); await new Promise(r=>setImmediate(r)); assert.deepStrictEqual(opened,[]);
+  requests[1].resolve([{id:"right",title:"Notes"},{id:"second",title:"Notebook"}]); await enter; assert.deepStrictEqual(opened,["right"]);
+  await nodes.searchInput.onkeydown({key:"ArrowDown",preventDefault(){}});
+  await nodes.searchInput.onkeydown({key:"Enter",preventDefault(){}}); assert.deepStrictEqual(opened,["right","second"]);
+});
+test("GitHub services return stop functions that are used on settings changes (#336)", () => {
+  const stopped=[],started=[],context={config:{githubNotify:true,githubLive:true},githubNotify:{start:()=>{started.push("notifications");return ()=>stopped.push("notifications");}},ghActivity:{start:()=>{started.push("live");return ()=>stopped.push("live");}},knownCwds:new Set(),send(){}};
+  const start=source.indexOf("let stopGithubNotify"),end=source.indexOf("let applied = null",start);
+  vm.runInNewContext(source.slice(start,end)+'; globalThis.start = startGithubServices',context);
+  context.start(); context.config.githubNotify=false; context.config.githubLive=false; context.start();
+  assert.deepStrictEqual(started,["notifications","live"]); assert.deepStrictEqual(stopped,["notifications","live"]);
+});
+}
