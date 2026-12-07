@@ -43,7 +43,7 @@ test("physical LAN adapters win regardless of enumeration order, virtual-only st
   assert.strictEqual(lanAddress({"vEthernet (WSL)":ip("172.23.240.1")}),"172.23.240.1");
 });
 test("Phone drop reuses a tab key on reload and tells missing-key users to rescan (#314)", async () => {
-  const vm=require("vm"),crypto=require("crypto"), script=require("../src/phone-drop").page().match(/<script>([\s\S]+)<\/script>/)[1];
+  const vm=require("vm"),crypto=require("crypto"), script=require("../src/phone-drop").page().match(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/i)[1];
   const saved=new Map(), requests=[];
   const open=hash=>{
     const nodes={s:{textContent:""},f:{},files:{append(){}}};
