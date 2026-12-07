@@ -13,11 +13,16 @@ function score(query, text) {
   if (t.includes(q)) return 60;
   // letters in order, but close together: "chrm" finds Chrome, "wifi" must not find a long unrelated name
   if (q.length < 3) return 0;
-  let i = 0, first = -1;
+  // Keep the latest start for each matched prefix, so a distant earlier match
+  // cannot hide a closer later one. Walk backwards to use each letter only once.
+  const starts = Array(q.length).fill(-1);
   for (let j = 0; j < t.length; j++) {
-    if (t[j] !== q[i]) continue;
-    if (i === 0) first = j;
-    if (++i === q.length) return j - first + 1 <= q.length * 2 ? 40 : 0;
+    for (let i = q.length - 1; i >= 0; i--) {
+      if (t[j] !== q[i]) continue;
+      if (i === 0) starts[i] = j;
+      else if (starts[i - 1] >= 0) starts[i] = starts[i - 1];
+      if (i === q.length - 1 && starts[i] >= 0 && j - starts[i] + 1 <= q.length * 2) return 40;
+    }
   }
   return 0;
 }
