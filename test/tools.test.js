@@ -43,7 +43,11 @@ test("physical LAN adapters win regardless of enumeration order, virtual-only st
   assert.strictEqual(lanAddress({"vEthernet (WSL)":ip("172.23.240.1")}),"172.23.240.1");
 });
 test("Phone drop reuses a tab key on reload and tells missing-key users to rescan (#314)", async () => {
-  const vm=require("vm"),crypto=require("crypto"), script=require("../src/phone-drop").page().match(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/i)[1];
+  const vm=require("vm"),crypto=require("crypto"), html=require("../src/phone-drop").page();
+  // This is the fixed generated fixture, not untrusted HTML to filter or sanitize.
+  const start=html.indexOf("<script>"),end=html.indexOf("</script>",start);
+  assert.ok(start>=0 && end>start,"generated fixture has its expected script markers");
+  const script=html.slice(start+"<script>".length,end);
   const saved=new Map(), requests=[];
   const open=hash=>{
     const nodes={s:{textContent:""},f:{},files:{append(){}}};
