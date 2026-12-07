@@ -94,6 +94,7 @@ const toasts = [];
 let toastBusy = false;
 let lastToastAt = 0, quietSince = 0;
 function toast(t) {
+  if (t.quiet && (dndOn || focusing())) return;
   if (!t.hud) lastToastAt = Date.now();
   if (t.hud) {
     // the HUD follows the key presses: queued ones are stale, and a HUD already on screen is redrawn in place
@@ -105,6 +106,7 @@ function toast(t) {
   if (!toastBusy) nextToast();
 }
 function nextToast() {
+  while (toasts[0]?.quiet && (dndOn || focusing())) toasts.shift();
   if (!toasts.length || notch.classList.contains("hidden")) { toastBusy = false; notch.classList.remove("toast"); return; }
   const t = toasts.shift();
   toastBusy = true;
@@ -360,6 +362,7 @@ $("music").addEventListener("wheel", e => {
 window.bridge.onVolume(v => { volume = v; volShownUntil = Date.now() + 1500; render(); });
 window.bridge.onSpotifyIcon(src => { src ? ($("spIcon").src = src) : $("spIcon").removeAttribute("src"); });
 window.bridge.onSpotifyExtras(d => { extras = d; render(); });
+window.bridge.onSpotifyReconnect(msg => toast({ app: "Spotify", title: msg }));
 
 window.bridge.onMedia(d => {
   const before = track ? `${track.title}|${track.artist}` : null;
@@ -667,7 +670,7 @@ function render() {
       if (event.link && mins <= 10) { joinable = event.link; side = `Join ${when}`; } // the Join link appears 10 minutes ahead
       soon = mins <= 15;
       if (soon) chip = `${event.title} ${when}`;
-      if (mins <= 5 && eventPeeked !== event.start) { eventPeeked = event.start; toast({ app: "Calendar", svg: NOTE_ICONS.calendar, color: "#e8453c", title: event.title, body: mins <= 0 ? "Starting now" : `Starts in ${mins} min`, link: event.link && mins <= 10 ? event.link : undefined }); }
+      if (mins <= 5 && eventPeeked !== event.start) { eventPeeked = event.start; toast({ quiet: true, app: "Calendar", svg: NOTE_ICONS.calendar, color: "#e8453c", title: event.title, body: mins <= 0 ? "Starting now" : `Starts in ${mins} min`, link: event.link && mins <= 10 ? event.link : undefined }); }
     }
   }
   // nothing else to say: the weather
@@ -1266,16 +1269,22 @@ window.bridge.onClipboard(list => { clipItems = list; drawClips(); });
 $("clipSearch").oninput = drawClips;
 $("clipClear").onclick = () => window.bridge.clearClips();
 
-// ---- notes: saved half a second after typing stops ----
-let notesSave;
+// ---- notes: send each edit immediately; synchronously flush before the page closes ----
+let notesSave, notesDirty = false;
 window.bridge.onNotes(t => { if (document.activeElement !== $("notesText")) $("notesText").value = t; });
 // a failed save says so and keeps the text in the box; the next edit (or a click on the message) tries again
 const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = `Not saved (${r.error})`; return r.ok; };
 async function saveNotesNow() {
+  notesDirty = true;
   clearTimeout(notesSave);
   saveError("notesErr", await window.bridge.saveNotes($("notesText").value));
 }
-$("notesText").oninput = () => { clearTimeout(notesSave); notesSave = setTimeout(saveNotesNow, 500); };
+$("notesText").oninput = () => { notesDirty = true; saveNotesNow(); };
+window.addEventListener("beforeunload", e => {
+  if (!notesDirty) return;
+  const r = window.bridge.flushNotes($("notesText").value);
+  if (!r.ok) { e.preventDefault(); e.returnValue = false; saveError("notesErr", r); }
+});
 $("notesErr").onclick = saveNotesNow;
 $("notesClear").onclick = () => { $("notesText").value = ""; saveNotesNow(); };
 
@@ -1321,8 +1330,8 @@ notch.addEventListener("drop", e => {
 window.bridge.onWeather(w => { wx = w; render(); });
 window.bridge.onDownloads(list => { dls = list; render(); });
 window.bridge.onUpdateReady(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: `Islet ${v} is ready`, body: "Click to restart and update, or it installs when you quit.", ms: 10000 }));
-window.bridge.onDownloadDone(d => toast({ id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: "Downloaded. Click to show in folder." }));
-window.bridge.onScreenshot(d => toast({ id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: "On the shelf. Drag it out, or click to show in folder." }));
+window.bridge.onDownloadDone(d => toast({ quiet: true, id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: "Downloaded. Click to show in folder." }));
+window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: "On the shelf. Drag it out, or click to show in folder." }));
 
 // ---- look ----
 window.bridge.onTheme(t => {
@@ -1483,10 +1492,10 @@ window.bridge.onDeviceLow(d => toast({ app: "Bluetooth", svg: NOTE_ICONS.battery
 const btIcon = n => /bud|pod|ear|head|phone|airdopes|buzz|sound|audio|speaker|jbl|sony|wh-|wf-/i.test(n) ? NOTE_ICONS.headphones : /mouse/i.test(n) ? NOTE_ICONS.mouse : /keyboard|keys/i.test(n) ? NOTE_ICONS.keyboard : NOTE_ICONS.bluetooth;
 const btBody = b => b == null ? "Connected" : `Connected · ${b}% battery`;
 window.bridge.onBtConnect(e => toast(e.type === "connected"
-  ? { id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#0a84ff", title: e.name, body: btBody(e.battery), ms: 4000 }
-  : { id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: "Disconnected", ms: 3000 }));
-window.bridge.onBtBattery(d => toast({ id: "bt-" + d.name, app: "Bluetooth", svg: btIcon(d.name), color: "#0a84ff", title: d.name, body: btBody(d.battery), ms: 4000 }));
-window.bridge.onAgentUpdate(u => toast({ app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: `${u.name} ${u.version} is out`, body: `Update with: ${u.update}`, ms: 7000 }));
+  ? { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#0a84ff", title: e.name, body: btBody(e.battery), ms: 4000 }
+  : { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: "Disconnected", ms: 3000 }));
+window.bridge.onBtBattery(d => toast({ quiet: true, id: "bt-" + d.name, app: "Bluetooth", svg: btIcon(d.name), color: "#0a84ff", title: d.name, body: btBody(d.battery), ms: 4000 }));
+window.bridge.onAgentUpdate(u => toast({ quiet: true, app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: `${u.name} ${u.version} is out`, body: `Update with: ${u.update}`, ms: 7000 }));
 const gb = n => `${(n / 1024 ** 3).toFixed(1)} GB`;
 async function drawSys() {
   const s = await window.bridge.sysStats();
@@ -1529,8 +1538,17 @@ async function drawPorts() {
   $("portsList").replaceChildren(...(list.length ? list.map(p => {
     const open = el("button", { className: "link", textContent: "Open", title: `Open localhost:${p.port}`, onclick: () => window.bridge.devOpenPort(p.port) });
     const kill = el("button", { className: "link stop", textContent: "Stop", title: `End ${p.name || "process"} (${p.pid})` });
-    kill.onclick = async () => { kill.disabled = true; await window.bridge.devKill(p.pid); drawPorts(); };
-    return el("li", {}, el("b", { textContent: `:${p.port}` }), el("span", { textContent: p.name.replace(/\.exe$/i, "") || `pid ${p.pid}` }), open, kill);
+    let armed = false;
+    const cancel = el("button", { className: "link", textContent: "Cancel", hidden: true });
+    cancel.onclick = () => { armed = false; kill.textContent = "Stop"; cancel.hidden = true; };
+    kill.onclick = async () => {
+      if (!armed) { armed = true; kill.textContent = "Stop " + (p.name || "process") + " (" + p.pid + ") and its children?"; cancel.hidden = false; return; }
+      kill.disabled = true; cancel.disabled = true;
+      const ok = await window.bridge.devKill(p.pid);
+      if (!ok) toast({ app: "Dev", title: "Couldn't stop the process. Refresh the ports list and try again." });
+      drawPorts();
+    };
+    return el("li", {}, el("b", { textContent: `:${p.port}` }), el("span", { textContent: p.name.replace(/\.exe$/i, "") || `pid ${p.pid}` }), open, kill, cancel);
   }) : [el("li", { className: "none", textContent: "No dev servers running" })]));
 }
 $("portsRefresh").onclick = drawPorts;

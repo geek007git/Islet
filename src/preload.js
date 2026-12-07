@@ -75,6 +75,8 @@ contextBridge.exposeInMainWorld("bridge", {
   copyClip: i => ipcRenderer.send("copyClip", i),
   onNotes: on("notes"),
   saveNotes: t => ipcRenderer.invoke("saveNotes", t),
+  flushNotes: t => ipcRenderer.sendSync("flushNotes", t),
+  onSpotifyReconnect: on("spotifyReconnect"),
   pinClip: i => ipcRenderer.send("pinClip", i),
   clearClips: () => ipcRenderer.send("clearClips"),
   clipActions: i => ipcRenderer.invoke("clipActions", i),

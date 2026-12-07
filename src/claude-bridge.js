@@ -217,7 +217,7 @@ function install() {
     for (const ev of t.events) {
       const list = withoutIslet(s.hooks[ev] || []);
       list.push({
-        ...(ev === "PostToolUse" ? { matcher: "*" } : ev === "PreToolUse" ? { matcher: "Bash" } : {}),
+        ...(ev === "PostToolUse" ? { matcher: "*" } : ev === "PreToolUse" ? { matcher: "Bash|PowerShell" } : {}),
         hooks: [{ type: "command", command: `node "${HOOK}" ${ev}${t.arg}`, timeout: ev === "PermissionRequest" ? PERMISSION_TIMEOUT : 5 }],
       });
       s.hooks[ev] = list;
@@ -251,6 +251,25 @@ function fixPermissionTimeouts() {
   }
   return fixed;
 }
+// Migrate only Islet's shell hook. Other hooks sharing its old group keep Bash.
+function fixShellMatchers() {
+  for (const t of targets()) {
+    if (!fs.existsSync(t.file)) continue;
+    try {
+      const s = readJson(t.file); let changed = false;
+      if (!s.hooks?.PreToolUse) continue;
+      s.hooks.PreToolUse = s.hooks.PreToolUse.flatMap(g => {
+        if (g?.matcher !== "Bash" || !Array.isArray(g.hooks)) return [g];
+        const own = g.hooks.filter(h => JSON.stringify(h).includes(MARK));
+        if (!own.length) return [g];
+        changed = true;
+        const other = g.hooks.filter(h => !JSON.stringify(h).includes(MARK));
+        return [...(other.length ? [{ ...g, hooks: other }] : []), { ...g, matcher: "Bash|PowerShell", hooks: own }];
+      });
+      if (changed) { fs.copyFileSync(t.file, t.file + ".islet-backup"); fs.writeFileSync(t.file, JSON.stringify(s, null, 2)); }
+    } catch (e) { console.warn("hook shell migration", e.message); }
+  }
+}
 function uninstall() {
   for (const { t, s } of targets().map(t => ({ t, s: readJson(t.file) }))) {
     if (!s.hooks) continue;
@@ -263,4 +282,4 @@ function uninstall() {
   }
 }
 
-module.exports = { start, answer, status, codex, install, uninstall, fixPermissionTimeouts, installed, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };
+module.exports = { start, answer, status, codex, install, uninstall, fixPermissionTimeouts, fixShellMatchers, installed, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };

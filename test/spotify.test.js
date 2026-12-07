@@ -166,3 +166,16 @@ test("an answer from before a click can't undo it", async () => {
     await unlike;
   } finally { global.fetch = realFetch; done(); }
 });
+
+test("revoked refresh clears the session and reports reconnect; transient failures keep it (#351)", async () => {
+  const original=global.fetch,dir=fs.mkdtempSync(path.join(os.tmpdir(),"islet-revoke-")),spotify=require("../src/spotify-web");
+  try {
+    for(const error of ["temporarily_unavailable","invalid_grant"]){
+      fs.writeFileSync(path.join(dir,"spotify-token.json"),JSON.stringify({clientId:"c",access:"old",refresh:"r",expires:0}));
+      let warned=0;spotify.init(dir,()=>warned++);global.fetch=async()=>({ok:false,json:async()=>({error})});
+      await assert.rejects(spotify.extras());assert.strictEqual(spotify.connected(),error!=="invalid_grant");
+      assert.strictEqual(warned,error==="invalid_grant"?1:0);
+      assert.strictEqual(fs.existsSync(path.join(dir,"spotify-token.json")),error!=="invalid_grant");
+    }
+  } finally {global.fetch=original;spotify.disconnect();fs.rmSync(dir,{recursive:true,force:true});}
+});

@@ -380,3 +380,5 @@ Issues and pull requests are welcome. See the [contributing guide](CONTRIBUTING.
 **Islet** · A product by [LoopFound](https://www.loopfound.in) · Free and open source under [MIT](LICENSE) · Guide PDF © 2026 Gopinath, all rights reserved
 
 </div>
+
+Notes are saved as you type and flushed before closing. Dev > Ports asks for a second click before ending a process tree, with a Cancel button. Do Not Disturb suppresses informational Islet pop-ups; low-battery warnings and permission cards stay available. A revoked Spotify refresh token clears the session and asks you to reconnect. Agent hooks include Claude Code PowerShell activity.
