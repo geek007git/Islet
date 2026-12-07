@@ -13,7 +13,10 @@ let server = null, session = "", secret = "", stopTimer = null, url = "", starti
 const connections = new Set(), nonces = new Set();
 
 function lanAddress(ifaces = os.networkInterfaces()) {
-  for (const list of Object.values(ifaces)) {
+  // Prefer ordinary LAN interfaces; retain virtual-only setups as a fallback.
+  const virtual = /vethernet|wsl|docker|virtualbox|vmware|vpn|wireguard|tailscale|zerotier|tunnel|tap-|tun[0-9]|loopback/i;
+  const entries = Object.entries(ifaces).sort(([a], [b]) => Number(virtual.test(a)) - Number(virtual.test(b)));
+  for (const [, list] of entries) {
     for (const a of list || []) {
       if (a.family === "IPv4" && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)) return a.address;
     }
@@ -51,13 +54,16 @@ ul{list-style:none;padding:0;margin:24px 0 0}li button{display:block;width:100%;
 #s{margin-top:14px;color:#bf8cff}</style></head><body>
 <h1>Islet drop</h1><p>Send files to your PC, or take files from its shelf.</p>
 <label>Choose files to send<input id="f" type="file" multiple></label><div id="s"></div><ul id="files"></ul>
-<script>const hex=location.hash.slice(1);history.replaceState(null,"",location.pathname);const enc=new TextEncoder();
+<script>const storageKey="islet-drop:"+location.pathname;let hex=location.hash.slice(1);
+try{if(/^[0-9a-f]{64}$/.test(hex)){sessionStorage.setItem(storageKey,hex)}else{hex=sessionStorage.getItem(storageKey)||""}}catch{}
+history.replaceState(null,"",location.pathname);const enc=new TextEncoder();
+if(!/^[0-9a-f]{64}$/.test(hex)){document.getElementById("s").textContent="Session unavailable. Scan the QR code again.";document.getElementById("f").disabled=true}
 const bytes=s=>new Uint8Array((s.match(/../g)||[]).map(x=>parseInt(x,16)));const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];
 function sha(m){const l=m.length,n=((l+9+63)>>6)<<6,b=new Uint8Array(n);b.set(m);b[l]=128;new DataView(b.buffer).setUint32(n-4,l*8);let h=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225];for(let o=0;o<n;o+=64){const w=new Uint32Array(64),v=new DataView(b.buffer,o,64);for(let i=0;i<16;i++)w[i]=v.getUint32(i*4);for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2],s0=(x>>>7|x<<25)^(x>>>18|x<<14)^(x>>>3),s1=(y>>>17|y<<15)^(y>>>19|y<<13)^(y>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0}let[a,c,d,e,f,g,j,k]=h;for(let i=0;i<64;i++){const s1=(f>>>6|f<<26)^(f>>>11|f<<21)^(f>>>25|f<<7),ch=(f&g)^(~f&j),t1=(k+s1+ch+K[i]+w[i])>>>0,s0=(a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10),maj=(a&c)^(a&d)^(c&d),t2=(s0+maj)>>>0;k=j;j=g;g=f;f=(e+t1)>>>0;e=d;d=c;c=a;a=(t1+t2)>>>0}h=[h[0]+a>>>0,h[1]+c>>>0,h[2]+d>>>0,h[3]+e>>>0,h[4]+f>>>0,h[5]+g>>>0,h[6]+j>>>0,h[7]+k>>>0]}const out=new Uint8Array(32),v=new DataView(out.buffer);h.forEach((x,i)=>v.setUint32(i*4,x));return out}
 function hmac(k,m){const i=new Uint8Array(64),o=new Uint8Array(64);i.fill(54);o.fill(92);k.forEach((x,n)=>{i[n]^=x;o[n]^=x});const inner=new Uint8Array(64+m.length);inner.set(i);inner.set(m,64);const ih=sha(inner),outer=new Uint8Array(96);outer.set(o);outer.set(ih,64);return sha(outer)}
 async function signed(rel,options={}){const u=new URL(rel,location.href),nonce=hx(crypto.getRandomValues(new Uint8Array(16))),method=options.method||"GET",target=u.pathname+u.search,p=hx(hmac(bytes(hex),enc.encode(nonce+"\\n"+method+"\\n"+target)));return fetch(u,{...options,headers:{...(options.headers||{}),"X-Islet-Nonce":nonce,"X-Islet-Proof":p}})}
-async function load(){const r=await signed("list");if(!r.ok)return;const list=await r.json(),ul=document.getElementById("files");for(const f of list){const li=document.createElement("li"),b=document.createElement("button");b.textContent=f.name;b.onclick=async()=>{const x=await signed("f/"+f.id);if(!x.ok)return;const a=document.createElement("a");a.href=URL.createObjectURL(await x.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};li.append(b);ul.append(li)}}
+async function load(){if(!/^[0-9a-f]{64}$/.test(hex))return;const r=await signed("list");if(!r.ok){document.getElementById("s").textContent="Session expired. Scan the QR code again.";return;}const list=await r.json(),ul=document.getElementById("files");for(const f of list){const li=document.createElement("li"),b=document.createElement("button");b.textContent=f.name;b.onclick=async()=>{const x=await signed("f/"+f.id);if(!x.ok)return;const a=document.createElement("a");a.href=URL.createObjectURL(await x.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};li.append(b);ul.append(li)}}
 document.getElementById("f").onchange=async e=>{const s=document.getElementById("s"),list=[...e.target.files],bad=[];let ok=0;for(const f of list){s.textContent="Sending "+f.name+"...";try{const r=await signed("up?name="+encodeURIComponent(f.name),{method:"POST",body:f});if(r.ok)ok++;else bad.push(f.name)}catch{bad.push(f.name)}}s.textContent=bad.length?"Couldn't send "+bad.join(", ")+(ok?" ("+ok+" sent)":"")+". Pick again to retry.":(ok>1?"Sent "+ok+" files":"Sent "+list[0].name);e.target.value=""};load()</script></body></html>`;
 
 function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
@@ -163,4 +169,4 @@ function stop() {
   server = null; starting = null; url = ""; session = ""; secret = "";
 }
 
-module.exports = { start, stop, lanAddress, safeName, freePath, proof };
+module.exports = { page, start, stop, lanAddress, safeName, freePath, proof };
