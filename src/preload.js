@@ -80,6 +80,7 @@ contextBridge.exposeInMainWorld("bridge", {
   clipActions: i => ipcRenderer.invoke("clipActions", i),
   runClipAction: (i, id) => ipcRenderer.invoke("runClipAction", i, id),
   onShelf: on("shelf"),
+  onShelfNotice: on("shelfNotice"),
   // dropped File objects -> real paths (File.path was removed from Electron)
   shelfAddFiles: files => ipcRenderer.send("shelfAdd", [...files].map(f => webUtils.getPathForFile(f)).filter(Boolean)),
   shelfPick: () => ipcRenderer.send("shelfPick"),

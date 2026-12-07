@@ -911,3 +911,4 @@ button.link:hover { background: var(--secondary); }
 #clipList .clipActs button:hover { background: var(--input); }
 
 #clipList .clipPin { flex: none; width: auto; padding: 3px 6px; min-height: 24px; opacity: 1; }
+.shelfRow .unavailable, #shelfList .unavailable { opacity: .45; cursor: not-allowed; }

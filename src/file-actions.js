@@ -43,13 +43,22 @@ function targetSize({ width, height }, id) {
   return { width, height };
 }
 
-function zip(src, out) {
+function zip(src, out, exec = execFile) {
+  const tmp = out + "." + require("crypto").randomBytes(8).toString("hex") + ".part";
   return new Promise((resolve, reject) => {
-    // paths go through the environment, so no quoting of user file names is needed
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-      "Compress-Archive -LiteralPath $env:ISLET_SRC -DestinationPath $env:ISLET_OUT"],
-      { env: { ...process.env, ISLET_SRC: src, ISLET_OUT: out }, windowsHide: true, timeout: 120000 },
-      err => err ? reject(new Error("couldn't make the ZIP")) : resolve(out));
+    exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "zip-action.ps1")],
+      { env: { ...process.env, ISLET_SRC: src, ISLET_OUT: tmp }, windowsHide: true, timeout: 10 * 60000 },
+      (err, stdout, stderr) => {
+        try {
+          if (err) throw new Error(err.killed ? "ZIP creation timed out after 10 minutes" : firstLine(stderr) || err.message || "couldn't make the ZIP");
+          // Copy exclusively off the main thread, including on drives without hard links.
+          fs.copyFile(tmp, out, fs.constants.COPYFILE_EXCL, error => {
+            if (error && error.code !== "EEXIST") { try { fs.rmSync(out, { force: true }); } catch {} }
+            try { fs.rmSync(tmp, { force: true }); } catch {}
+            error ? reject(error) : resolve(out);
+          });
+        } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch {} reject(e); }
+      });
   });
 }
 
@@ -91,4 +100,4 @@ async function run(p, id, { exec = runImageScript } = {}) {
   });
 }
 
-module.exports = { actionsFor, outPath, targetSize, isImage, run };
+module.exports = { actionsFor, outPath, targetSize, isImage, run, zip };
