@@ -380,3 +380,5 @@ Issues and pull requests are welcome. See the [contributing guide](CONTRIBUTING.
 **Islet** · A product by [LoopFound](https://www.loopfound.in) · Free and open source under [MIT](LICENSE) · Guide PDF © 2026 Gopinath, all rights reserved
 
 </div>
+
+Phone drop prefers physical Wi-Fi/Ethernet over known virtual adapters, with a virtual-only fallback. A reload in the same tab keeps its session key in sessionStorage; if tab storage is unavailable, rescan the QR code. The key remains out of HTTP requests.
