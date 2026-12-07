@@ -14,7 +14,9 @@ let session = 0;
 // bumped by extras(), toggleLike() and disconnect(): only the newest answer may change the state
 let extrasRun = 0;
 
-function init(dir) {
+let onReconnect = () => {};
+function init(dir, reconnect = () => {}) {
+  onReconnect = reconnect; auth = null;
   file = path.join(dir, "spotify-token.json");
   try { auth = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
 }
@@ -30,7 +32,10 @@ async function tokenRequest(params) {
     body: new URLSearchParams(params),
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error_description || j.error || r.status);
+  if (!r.ok) {
+    if (mine === session && params.grant_type === "refresh_token" && j.error === "invalid_grant") { disconnect(); onReconnect(); }
+    throw new Error(j.error_description || j.error || r.status);
+  }
   if (mine !== session) throw new Error("Spotify was disconnected");
   auth = {
     clientId: params.client_id,
@@ -82,6 +87,7 @@ function connect(clientId) {
 }
 
 async function api(method, p) {
+  if (!connected()) throw new Error("Spotify was disconnected");
   if (Date.now() > auth.expires) await tokenRequest({ grant_type: "refresh_token", refresh_token: auth.refresh, client_id: auth.clientId });
   const r = await fetch(`https://api.spotify.com/v1${p}`, { method, headers: { Authorization: `Bearer ${auth.access}` } });
   if (r.status === 204) return null;

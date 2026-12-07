@@ -17,3 +17,11 @@ test("actions: a link that isn't a scheme is refused, choice inputs aren't repli
   assert.strictEqual(actionsOf('<toast launch="just text" activationType="protocol"/>').link, null);
   assert.strictEqual(actionsOf('<toast><actions><input id="c" type="selection"/></actions></toast>').reply, false);
 });
+
+test("known-folder GUIDs use the right root and unknown or escaping paths fall back (#331)", () => {
+  const {knownFolderPath}=require("../src/known-folders"), env={WINDIR:"C:\\Windows",ProgramFiles:"C:\\Program Files","ProgramFiles(x86)":"C:\\Program Files (x86)"};
+  assert.strictEqual(knownFolderPath("{6d809377-6af0-444b-8957-a3773f02200e}\\Vendor\\app.exe",env),"C:\\Program Files\\Vendor\\app.exe");
+  assert.strictEqual(knownFolderPath("{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\calc.exe",env),"C:\\Windows\\System32\\calc.exe");
+  assert.strictEqual(knownFolderPath("{UNKNOWN}\\app.exe",env),null);
+  assert.strictEqual(knownFolderPath("{6D809377-6AF0-444B-8957-A3773F02200E}\\..\\other.exe",env),null);
+});

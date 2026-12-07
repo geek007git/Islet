@@ -48,3 +48,18 @@ test("an event without a meeting link has no link property", () => {
 test("a folded description line still gives the link", () => {
   assert.strictEqual(nextEvent(event("DESCRIPTION:Join https://meet.google.com/abc-def\n g-hij now"), now).link, "https://meet.google.com/abc-defg-hij");
 });
+
+test("additional meeting services keep the strict URL boundary (#354)", () => {
+  for (const host of ["teams.cloud.microsoft", "agency.zoomgov.com", "meet.jit.si", "whereby.com", "gotomeet.me", "global.gotomeeting.com"]) {
+    assert.ok(isMeetingUrl("https://" + host + "/room"));
+    assert.ok(!isMeetingUrl("https://" + host + ".evil.test/room"));
+    assert.ok(!isMeetingUrl("https://user@" + host + "/room"));
+    assert.ok(!isMeetingUrl("http://" + host + "/room"));
+  }
+});
+test("a started meeting keeps Join for ten minutes, including repeats (#306)", () => {
+  const text = event("LOCATION:https://meet.jit.si/Standup");
+  assert.strictEqual(nextEvent(text, new Date("2026-11-03T09:32:00Z")).link, "https://meet.jit.si/Standup");
+  assert.strictEqual(nextEvent(text, new Date("2026-11-03T09:40:00Z")), null);
+  assert.ok(nextEvent(event("RRULE:FREQ=DAILY"), new Date("2026-11-04T09:32:00Z")));
+});

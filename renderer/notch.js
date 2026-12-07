@@ -8,6 +8,7 @@ let track = null, lastArt = null, extras = { connected: false };
 let sessions = [], pinned = null;       // Claude projects; pinned = project the user picked
 let timerEnd = 0, timerLabel = "Timer", stopwatchStart = 0, event = null, volShownUntil = 0, volume = null;
 let wx = null, dls = [];             // weather, downloads in progress
+let searchOwnsFocus = false;
 let theme = { accent: "album", idleHide: false };
 // set from the system line further down, read by the first render() while the page loads
 let fgApp = "", privUse = [];
@@ -16,6 +17,7 @@ let likedAt = 0, doneAt = 0, plugAt = 0, openedAt = 0, dndOn = false;
 
 // ---- open / close; window is click-through except over the notch ----
 function setOpen(o) {
+  if (!o && searchOwnsFocus) { searchOwnsFocus = false; window.bridge.closeSearch?.(); }
   const was = notch.classList.contains("open");
   if (o && !was) { openedAt = Date.now(); prefetchQuick(); notch.classList.add("hopin"); setTimeout(() => notch.classList.remove("hopin"), 700); }
   if (!o && was) setTimeout(() => { if (pillClosed() && !notch.classList.contains("showtime")) petScene("jumpout"); }, 450); // once the pill has shrunk back
@@ -94,6 +96,7 @@ const toasts = [];
 let toastBusy = false;
 let lastToastAt = 0, quietSince = 0;
 function toast(t) {
+  if (t.quiet && (dndOn || focusing())) return;
   if (!t.hud) lastToastAt = Date.now();
   if (t.hud) {
     // the HUD follows the key presses: queued ones are stale, and a HUD already on screen is redrawn in place
@@ -105,6 +108,7 @@ function toast(t) {
   if (!toastBusy) nextToast();
 }
 function nextToast() {
+  while (toasts[0]?.quiet && (dndOn || focusing())) toasts.shift();
   if (!toasts.length || notch.classList.contains("hidden")) { toastBusy = false; notch.classList.remove("toast"); return; }
   const t = toasts.shift();
   toastBusy = true;
@@ -301,7 +305,7 @@ window.bridge.onTimerLabel(l => { timerLabel = l || "Timer"; });
 window.bridge.onStopwatch(t => { stopwatchStart = t || 0; render(); });
 let sideLink = null; // the meeting the right-hand text would join
 $("side").onclick = () => { if (sideLink) window.bridge.joinMeeting(sideLink); };
-window.bridge.onCalendar(ev => { event = ev; render(); });
+window.bridge.onCalendar(ev => { event = ev?.error ? null : ev; $("side").title = ev?.error || ""; render(); });
 let eventPeeked = null;
 
 // ---- music ----
@@ -360,6 +364,7 @@ $("music").addEventListener("wheel", e => {
 window.bridge.onVolume(v => { volume = v; volShownUntil = Date.now() + 1500; render(); });
 window.bridge.onSpotifyIcon(src => { src ? ($("spIcon").src = src) : $("spIcon").removeAttribute("src"); });
 window.bridge.onSpotifyExtras(d => { extras = d; render(); });
+window.bridge.onSpotifyReconnect(msg => toast({ app: "Spotify", title: msg }));
 
 window.bridge.onMedia(d => {
   const before = track ? `${track.title}|${track.artist}` : null;
@@ -660,20 +665,20 @@ function render() {
   }
   if (!side && event) {
     const mins = Math.round((event.start - now) / 60000);
-    if (mins < -5) event = null;
+    if (now >= event.start + 10 * 60000) event = null;
     else {
       const when = mins <= 0 ? "now" : mins < 60 ? `in ${mins}m` : new Date(event.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       side = `${event.title} ${when}`;
       if (event.link && mins <= 10) { joinable = event.link; side = `Join ${when}`; } // the Join link appears 10 minutes ahead
       soon = mins <= 15;
       if (soon) chip = `${event.title} ${when}`;
-      if (mins <= 5 && eventPeeked !== event.start) { eventPeeked = event.start; toast({ app: "Calendar", svg: NOTE_ICONS.calendar, color: "#e8453c", title: event.title, body: mins <= 0 ? "Starting now" : `Starts in ${mins} min`, link: event.link && mins <= 10 ? event.link : undefined }); }
+      if (mins <= 5 && eventPeeked !== event.start) { eventPeeked = event.start; toast({ quiet: true, app: "Calendar", svg: NOTE_ICONS.calendar, color: "#e8453c", title: event.title, body: mins <= 0 ? "Starting now" : `Starts in ${mins} min`, link: event.link && mins <= 10 ? event.link : undefined }); }
     }
   }
   // nothing else to say: the weather
   if (!side && wx) side = wx.error ? "" : `${wx.icon} ${wx.temp}°${wx.unit}`;
   setText($("side"), side);
-  $("side").title = joinable ? `Join ${event.title}` : wx && !wx.error ? `${wx.label}, ${wx.temp}°${wx.unit} in ${wx.place}` : wx?.error || "";
+  $("side").title = joinable ? `Join ${event.title}` : wx && !wx.error ? `${wx.label}, ${wx.temp}°${wx.unit} in ${wx.place}${wx.windUnit ? `, wind ${wx.wind} ${wx.windUnit}` : ""}${wx.stale ? " (stale forecast)" : wx.cached ? " (cached forecast)" : ""}` : wx?.error || "";
   $("side").classList.toggle("soon", soon);
   $("side").classList.toggle("join", !!joinable);
   sideLink = joinable;
@@ -1174,7 +1179,7 @@ new MutationObserver(() => { if (!notch.classList.contains("open")) showPanel(nu
   .observe(notch, { attributes: true, attributeFilter: ["class"] });
 
 // ---- search: Alt+Space opens it; apps, Wi-Fi / Bluetooth, clipboard items and notes ----
-let searchHits = [], searchPick = 0, searchSeq = 0;
+let searchHits = [], searchPick = 0, searchSeq = 0, searchQuery = null, searchPending = null;
 function drawSearch() {
   const typed = $("searchInput").value.trim() !== "";
   $("searchEmpty").hidden = searchHits.length > 0;
@@ -1190,11 +1195,14 @@ function drawSearch() {
     return li;
   }));
 }
-async function runSearch() {
+function runSearch() {
   const q = $("searchInput").value, seq = ++searchSeq;
-  const hits = q.trim() ? await window.bridge.search(q) : [];
-  if (seq !== searchSeq) return; // a newer keystroke is already searching
-  searchHits = hits; searchPick = 0; drawSearch();
+  searchPending = (async () => {
+    const hits = q.trim() ? await window.bridge.search(q) : [];
+    if (seq !== searchSeq) return;
+    searchQuery = q; searchHits = hits; searchPick = 0; searchPending = null; drawSearch();
+  })();
+  return searchPending;
 }
 function chooseSearch(i) {
   const h = searchHits[i];
@@ -1205,57 +1213,67 @@ function chooseSearch(i) {
   showPanel(null); setOpen(false);
 }
 $("searchInput").oninput = runSearch;
-$("searchInput").onkeydown = e => {
+$("searchInput").onkeydown = async e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     if (searchHits.length) searchPick = (searchPick + (e.key === "ArrowDown" ? 1 : searchHits.length - 1)) % searchHits.length;
     drawSearch();
-  } else if (e.key === "Enter") { e.preventDefault(); chooseSearch(searchPick); }
+  } else if (e.key === "Enter") { e.preventDefault();
+    const q = $("searchInput").value, seq = searchSeq;
+    if (searchPending) await searchPending;
+    else if (searchQuery !== q) await runSearch();
+    if ($("searchInput").value === q && searchQuery === q && searchSeq >= seq && openPanel === "searchPanel") chooseSearch(searchPick); }
 };
 window.bridge.onSearch(() => {
+  searchOwnsFocus = true;
   notch.classList.remove("hidden");
   setOpen(true);
   if ($("searchPanel").hidden) showPanel("searchPanel");
-  $("searchInput").value = ""; searchHits = []; drawSearch();
+  $("searchInput").value = ""; searchHits = []; searchQuery = ""; searchPending = null; searchSeq++; drawSearch();
   $("searchInput").focus();
 });
-OPENED.searchPanel = () => { $("searchInput").value = ""; searchHits = []; drawSearch(); $("searchInput").focus(); };
+OPENED.searchPanel = () => { $("searchInput").value = ""; searchHits = []; searchQuery = ""; searchPending = null; searchSeq++; drawSearch(); $("searchInput").focus(); };
 window.bridge.onSearchDone(msg => toast({ hud: "search", app: "Search", svg: hudSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), color: "#3a3a3c", title: msg, ms: 1800 }));
 
 let clipItems = [];
 function drawClips() {
   const q = $("clipSearch").value.trim().toLowerCase();
-  const shown = clipItems.map((c, i) => ({ ...c, i })).filter(c => !q || c.text.toLowerCase().includes(q));
+  const shown = clipItems.filter(c => !q || c.text.toLowerCase().includes(q));
   $("clipEmpty").hidden = clipItems.length > 0;
-  $("clipList").replaceChildren(...shown.map(({ text, pin, i }) => {
+  $("clipList").replaceChildren(...shown.map(({ text, pin, id }) => {
     const li = document.createElement("li"), b = document.createElement("button");
     const label = (pin ? "📌 " : "") + text;
     b.textContent = label;
     b.title = "Copy again · right-click to " + (pin ? "unpin" : "pin");
-    b.onclick = () => { window.bridge.copyClip(i); b.textContent = "Copied"; setTimeout(() => (b.textContent = label), 900); };
-    b.oncontextmenu = e => { e.preventDefault(); window.bridge.pinClip(i); };
+    b.onclick = () => { window.bridge.copyClip(id); b.textContent = "Copied"; setTimeout(() => (b.textContent = label), 900); };
+    b.oncontextmenu = e => { e.preventDefault(); window.bridge.pinClip(id); };
     const more = document.createElement("button");
     more.className = "lx clipMore"; more.title = "Actions: clean, convert, format"; more.setAttribute("aria-label", "Actions");
     more.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/></svg>';
-    more.onclick = () => toggleClipActs(li, i);
+    more.onclick = () => toggleClipActs(li, id);
     li.className = "clipRow";
-    li.append(b, more);
+    const pinButton = document.createElement("button");
+    pinButton.className = "clipMore clipPin"; pinButton.textContent = pin ? "Unpin" : "Pin";
+    pinButton.setAttribute("aria-label", pin ? "Unpin clipboard item" : "Pin clipboard item");
+    pinButton.setAttribute("aria-pressed", String(pin));
+    pinButton.onclick = () => window.bridge.pinClip(id);
+    li.append(b, pinButton, more);
     return li;
   }));
 }
 // Clipboard Actions: the wand shows chips for the transforms that fit this item; a chip copies the result
-async function toggleClipActs(li, i) {
+async function toggleClipActs(li, id) {
   const open = li.querySelector(".clipActs");
   document.querySelectorAll("#clipList .clipActs").forEach(x => x.remove());
   if (open) return;
-  const acts = await window.bridge.clipActions(i), box = document.createElement("div");
+  const acts = await window.bridge.clipActions(id), box = document.createElement("div");
   box.className = "clipActs";
   if (!acts.length) box.append(Object.assign(document.createElement("span"), { textContent: "Nothing to change here" }));
   box.append(...acts.map(a => {
     const c = document.createElement("button");
     c.textContent = a.label;
     c.onclick = async () => {
-      const ok = await window.bridge.runClipAction(i, a.id);
+      const ok = await window.bridge.runClipAction(id, a.id);
       toast({ hud: "clip", app: "Clipboard", svg: hudSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), color: "#3a3a3c", title: ok ? a.label + ": copied" : "Couldn't " + a.label.toLowerCase(), ms: 1600 });
     };
     return c;
@@ -1266,19 +1284,26 @@ window.bridge.onClipboard(list => { clipItems = list; drawClips(); });
 $("clipSearch").oninput = drawClips;
 $("clipClear").onclick = () => window.bridge.clearClips();
 
-// ---- notes: saved half a second after typing stops ----
-let notesSave;
+// ---- notes: send each edit immediately; synchronously flush before the page closes ----
+let notesSave, notesDirty = false;
 window.bridge.onNotes(t => { if (document.activeElement !== $("notesText")) $("notesText").value = t; });
 // a failed save says so and keeps the text in the box; the next edit (or a click on the message) tries again
 const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = `Not saved (${r.error})`; return r.ok; };
 async function saveNotesNow() {
+  notesDirty = true;
   clearTimeout(notesSave);
   saveError("notesErr", await window.bridge.saveNotes($("notesText").value));
 }
-$("notesText").oninput = () => { clearTimeout(notesSave); notesSave = setTimeout(saveNotesNow, 500); };
+$("notesText").oninput = () => { notesDirty = true; saveNotesNow(); };
+window.addEventListener("beforeunload", e => {
+  if (!notesDirty) return;
+  const r = window.bridge.flushNotes($("notesText").value);
+  if (!r.ok) { e.preventDefault(); e.returnValue = false; saveError("notesErr", r); }
+});
 $("notesErr").onclick = saveNotesNow;
 $("notesClear").onclick = () => { $("notesText").value = ""; saveNotesNow(); };
 
+window.bridge.onShelfNotice(msg => toast({ app: "Shelf", title: msg }));
 window.bridge.onShelf(files => {
   $("shelfEmpty").hidden = files.length > 0;
   $("shelfList").replaceChildren(...files.map(f => {
@@ -1289,7 +1314,10 @@ window.bridge.onShelf(files => {
     b.title = `${f.name}\nDrag out to use it, double-click to show in folder, right-click to resize, convert or compress`;
     if (f.icon) b.append(Object.assign(document.createElement("img"), { src: f.icon, alt: "" }));
     b.append(Object.assign(document.createElement("span"), { textContent: f.name }));
-    b.ondragstart = e => { e.preventDefault(); window.bridge.shelfDrag(f.path); };
+    b.classList.toggle("unavailable", !!f.unavailable);
+    b.title = f.unavailable ? f.name + " (drive unavailable)" : f.name;
+    b.draggable = !f.unavailable;
+    b.ondragstart = e => { e.preventDefault(); if (!f.unavailable) window.bridge.shelfDrag(f.path); };
     b.ondblclick = () => window.bridge.shelfOpen(f.path);
     b.oncontextmenu = e => { e.preventDefault(); window.bridge.shelfMenu(f.path); };
     const x = Object.assign(document.createElement("button"), { className: "x", textContent: "✕", title: `Remove ${f.name} from shelf` });
@@ -1321,8 +1349,8 @@ notch.addEventListener("drop", e => {
 window.bridge.onWeather(w => { wx = w; render(); });
 window.bridge.onDownloads(list => { dls = list; render(); });
 window.bridge.onUpdateReady(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: `Islet ${v} is ready`, body: "Click to restart and update, or it installs when you quit.", ms: 10000 }));
-window.bridge.onDownloadDone(d => toast({ id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: "Downloaded. Click to show in folder." }));
-window.bridge.onScreenshot(d => toast({ id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: "On the shelf. Drag it out, or click to show in folder." }));
+window.bridge.onDownloadDone(d => toast({ quiet: true, id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: "Downloaded. Click to show in folder." }));
+window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: "On the shelf. Drag it out, or click to show in folder." }));
 
 // ---- look ----
 window.bridge.onTheme(t => {
@@ -1483,10 +1511,10 @@ window.bridge.onDeviceLow(d => toast({ app: "Bluetooth", svg: NOTE_ICONS.battery
 const btIcon = n => /bud|pod|ear|head|phone|airdopes|buzz|sound|audio|speaker|jbl|sony|wh-|wf-/i.test(n) ? NOTE_ICONS.headphones : /mouse/i.test(n) ? NOTE_ICONS.mouse : /keyboard|keys/i.test(n) ? NOTE_ICONS.keyboard : NOTE_ICONS.bluetooth;
 const btBody = b => b == null ? "Connected" : `Connected · ${b}% battery`;
 window.bridge.onBtConnect(e => toast(e.type === "connected"
-  ? { id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#0a84ff", title: e.name, body: btBody(e.battery), ms: 4000 }
-  : { id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: "Disconnected", ms: 3000 }));
-window.bridge.onBtBattery(d => toast({ id: "bt-" + d.name, app: "Bluetooth", svg: btIcon(d.name), color: "#0a84ff", title: d.name, body: btBody(d.battery), ms: 4000 }));
-window.bridge.onAgentUpdate(u => toast({ app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: `${u.name} ${u.version} is out`, body: `Update with: ${u.update}`, ms: 7000 }));
+  ? { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#0a84ff", title: e.name, body: btBody(e.battery), ms: 4000 }
+  : { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: "Disconnected", ms: 3000 }));
+window.bridge.onBtBattery(d => toast({ quiet: true, id: "bt-" + d.name, app: "Bluetooth", svg: btIcon(d.name), color: "#0a84ff", title: d.name, body: btBody(d.battery), ms: 4000 }));
+window.bridge.onAgentUpdate(u => toast({ quiet: true, app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: `${u.name} ${u.version} is out`, body: `Update with: ${u.update}`, ms: 7000 }));
 const gb = n => `${(n / 1024 ** 3).toFixed(1)} GB`;
 async function drawSys() {
   const s = await window.bridge.sysStats();
@@ -1529,8 +1557,17 @@ async function drawPorts() {
   $("portsList").replaceChildren(...(list.length ? list.map(p => {
     const open = el("button", { className: "link", textContent: "Open", title: `Open localhost:${p.port}`, onclick: () => window.bridge.devOpenPort(p.port) });
     const kill = el("button", { className: "link stop", textContent: "Stop", title: `End ${p.name || "process"} (${p.pid})` });
-    kill.onclick = async () => { kill.disabled = true; await window.bridge.devKill(p.pid); drawPorts(); };
-    return el("li", {}, el("b", { textContent: `:${p.port}` }), el("span", { textContent: p.name.replace(/\.exe$/i, "") || `pid ${p.pid}` }), open, kill);
+    let armed = false;
+    const cancel = el("button", { className: "link", textContent: "Cancel", hidden: true });
+    cancel.onclick = () => { armed = false; kill.textContent = "Stop"; cancel.hidden = true; };
+    kill.onclick = async () => {
+      if (!armed) { armed = true; kill.textContent = "Stop " + (p.name || "process") + " (" + p.pid + ") and its children?"; cancel.hidden = false; return; }
+      kill.disabled = true; cancel.disabled = true;
+      const ok = await window.bridge.devKill(p.pid);
+      if (!ok) toast({ app: "Dev", title: "Couldn't stop the process. Refresh the ports list and try again." });
+      drawPorts();
+    };
+    return el("li", {}, el("b", { textContent: `:${p.port}` }), el("span", { textContent: p.name.replace(/\.exe$/i, "") || `pid ${p.pid}` }), open, kill, cancel);
   }) : [el("li", { className: "none", textContent: "No dev servers running" })]));
 }
 $("portsRefresh").onclick = drawPorts;

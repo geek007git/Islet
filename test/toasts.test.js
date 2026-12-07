@@ -15,7 +15,7 @@ function setup() {
   let nextTimer = 1, toggle;
   const el = () => ({ style: { setProperty() {} }, replaceChildren() {}, textContent: "", scrollHeight: 40 });
   const elements = {};
-  const context = {
+  const context = { dndOn: false, focusing: () => false,
     notch: {
       classList: {
         contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c),
@@ -38,7 +38,7 @@ function setup() {
   const seen = [];
   const watch = () => { if (context.api.current && seen.at(-1) !== context.api.current) seen.push(context.api.current); };
   const drain = () => { watch(); while (timers.size) { runOne(); watch(); } };
-  return { api: context.api, classes, toggle: () => toggle(), runTimers, runOne, drain, seen, timers };
+  return { setDnd: v => { context.dndOn = v; }, api: context.api, classes, toggle: () => toggle(), runTimers, runOne, drain, seen, timers };
 }
 const hide = s => { s.classes.add("hidden"); };
 
@@ -99,4 +99,10 @@ test("showing again while a pop-up is still up doesn't start a second one", () =
   assert.deepStrictEqual([...s.api.queue], ["B"]);
   s.drain();
   assert.deepStrictEqual(s.seen, ["A", "B"]);
+});
+
+test("DND suppresses informational pop-ups while low-battery alerts remain (#342)", () => {
+  const s=setup();s.setDnd(true);s.api.toast({quiet:true,title:"download"});
+  assert.strictEqual(s.api.queue.length,0);s.api.toast({title:"Battery low"});s.drain();
+  assert.deepStrictEqual(s.seen,["Battery low"]);
 });

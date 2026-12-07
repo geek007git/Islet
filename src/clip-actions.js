@@ -10,6 +10,14 @@ const cap = w => { const [c, ...rest] = w; return c.toUpperCase() + rest.join(""
 // a case action that would leave nothing (only symbols) is not offered
 const joined = (t, f) => { const r = f(words(t)); return r ? r : null; };
 const lines = t => t.split(/\r?\n/);
+// The final newline terminates the last line; it is not an extra empty item.
+// Reuse the first line ending when joining the transformed list.
+function mapLines(t, transform) {
+  const eol = t.match(/\r?\n/)?.[0] || "\n", final = /\r?\n$/.test(t);
+  const list = lines(t);
+  if (final) list.pop();
+  return transform(list).join(eol) + (final ? eol : "");
+}
 const isUrl = t => /^https?:\/\/\S+$/i.test(t.trim());
 
 function cleanUrl(t) {
@@ -54,8 +62,8 @@ const ACTIONS = [
   { id: "camel", label: "camelCase", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.map((w, i) => i ? cap(w) : w).join("")) },
   { id: "snake", label: "snake_case", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.join("_")) },
   { id: "kebab", label: "kebab-case", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.join("-")) },
-  { id: "sortLines", label: "Sort lines", when: t => lines(t).length > 1, run: t => lines(t).sort((a, b) => a.localeCompare(b)).join("\n") },
-  { id: "uniqLines", label: "Remove duplicate lines", when: t => lines(t).length > 1, run: t => [...new Set(lines(t))].join("\n") },
+  { id: "sortLines", label: "Sort lines", when: t => lines(t).length > 1, run: t => mapLines(t, ls => ls.sort((a, b) => a.localeCompare(b))) },
+  { id: "uniqLines", label: "Remove duplicate lines", when: t => lines(t).length > 1, run: t => mapLines(t, ls => [...new Set(ls)]) },
   { id: "jsonPretty", label: "Format JSON", when: t => /^\s*[[{]/.test(t), run: t => json(t, 2) },
   { id: "jsonMin", label: "Minify JSON", when: t => /^\s*[[{]/.test(t), run: t => json(t) },
   { id: "urlEncode", label: "URL-encode", run: t => encodeURIComponent(t) },

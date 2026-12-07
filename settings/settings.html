@@ -52,6 +52,8 @@
   <section id="notifications">
     <h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>Notifications</h2>
     <label class="row"><span>Show Windows notifications in the notch</span><input type="checkbox" name="notifications"></label>
+    <label class="row"><span>GitHub notifications</span><input type="checkbox" name="githubNotify"></label>
+    <label class="row"><span>GitHub live activities (Actions, PR checks and deployments)</span><input type="checkbox" name="githubLive"></label>
     <label class="row"><span>Turn off Windows' own banners (bottom right) while Islet runs</span><input type="checkbox" name="hideWindowsBanners"></label>
     <label class="row"><span>Do Not Disturb</span><input type="checkbox" name="dnd"></label>
     <div class="row"><span>Do Not Disturb every day</span>
@@ -77,11 +79,12 @@
     <h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>Info</h2>
     <label class="row col"><span>Weather city</span><input type="text" name="weatherCity" placeholder="e.g. Chennai. Empty turns weather off"></label>
     <label class="row"><span>Temperature unit</span><select name="weatherUnit"><option value="C">°C</option><option value="F">°F</option></select></label>
-    <label class="row col"><span>Calendar (private iCal / ICS link)</span><input type="text" name="calendarIcsUrl" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
+    <label class="row col"><span>Calendar (private iCal / ICS link)</span><input type="text" name="calendarIcsUrl" aria-describedby="calendarStatus" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
+    <p id="calendarStatus" role="status"></p>
     <label class="row col"><span>Downloads folder</span><input type="text" name="downloadsFolder" spellcheck="false" placeholder="Your Downloads folder"></label>
     <label class="row"><span>Show volume, brightness and microphone mute changes in the notch</span><input type="checkbox" name="volumeHud"></label>
     <label class="row"><span>Turn on Do Not Disturb during Pomodoro focus</span><input type="checkbox" name="focusDnd"></label>
-    <label class="row"><span>Search with Alt+Space (apps, Wi-Fi, Bluetooth, clipboard, notes)</span><input type="checkbox" name="universalSearch"></label>
+    <label class="row"><span>Search with Ctrl+Alt+Space (apps, Wi-Fi, Bluetooth, clipboard, notes)</span><input type="checkbox" name="universalSearch"></label>
     <label class="row"><span>Keep clipboard history (last 5 texts, memory only)</span><input type="checkbox" name="clipboardHistory"></label>
     <label class="row"><span>Put new screenshots (Win+PrtScn, Snipping Tool) on the file shelf</span><input type="checkbox" name="screenshotShelf"></label>
     <label class="row"><span>Tell me when Claude Code or Codex has a new release</span><input type="checkbox" name="agentUpdates"></label>

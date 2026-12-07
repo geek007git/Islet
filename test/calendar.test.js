@@ -66,7 +66,7 @@ const rfc = wkst => rule("19970805T090000Z", `FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYD
 const series = (ics, from) => {
   const out = [];
   for (let now = new Date(from), next; (next = nextEvent(ics, now)) || now < new Date("1997-09-10T00:00:00Z");) {
-    if (next) { out.push(new Date(next.start).toISOString().slice(5, 10)); now = new Date(next.start + 1000); }
+    if (next) { out.push(new Date(next.start).toISOString().slice(5, 10)); now = new Date(next.start + 10 * 60000 + 1); }
     else now = new Date(now.getTime() + 864e5);
   }
   return out;

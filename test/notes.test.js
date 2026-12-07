@@ -38,3 +38,12 @@ test("a write failure throws and keeps the stored text", () => {
 test("a folder that doesn't exist throws instead of pretending to save", () => {
   assert.throws(() => saveNotes(path.join(tmp(), "no", "such", "dir"), "hi"));
 });
+
+test("Notes sends the latest input immediately and flushes it synchronously on close (#320)", async () => {
+  const vm=require("vm"),source=fs.readFileSync(path.join(__dirname,"../renderer/notch.js"),"utf8"),listeners={},saved=[];
+  const nodes={notesText:{value:"latest"},notesErr:{},notesClear:{}};
+  const context={$:id=>nodes[id],document:{activeElement:null},clearTimeout(){},window:{addEventListener:(n,f)=>listeners[n]=f,bridge:{onNotes(){},saveNotes:async text=>{saved.push(text);return {ok:true};},flushNotes:text=>{saved.push("flush:"+text);return {ok:true};}}}};
+  const a=source.indexOf("// ---- notes:"),b=source.indexOf("window.bridge.onShelf",a);
+  vm.runInNewContext(source.slice(a,b),context);
+  await nodes.notesText.oninput();listeners.beforeunload({});assert.deepStrictEqual(saved,["latest","flush:latest"]);
+});
