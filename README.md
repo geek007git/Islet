@@ -382,3 +382,4 @@ Issues and pull requests are welcome. See the [contributing guide](CONTRIBUTING.
 </div>
 
 Calendar Join links stay available for ten minutes after a meeting starts. Calendar failures are shown in Settings. Weather tooltips label wind speed (mph with Fahrenheit, km/h with Celsius), and identify cached or stale forecasts.
+Clipboard history honours password-manager privacy markers. Each row has a keyboard-accessible Pin/Unpin button; its pressed state is exposed to assistive technology.

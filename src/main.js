@@ -15,6 +15,7 @@ const usage = require("./usage");
 const pomodoro = require("./pomodoro");
 const focusLog = require("./focus-log");
 const { clipHistory } = require("./clip-history");
+const { privateCopy } = require("./clipboard-private");
 const clipActions = require("./clip-actions");
 const { loadNotes, saveNotes } = require("./notes");
 const windowGuard = require("./window-guard");
@@ -580,6 +581,7 @@ const clipStore = () => clips || (clips = clipHistory({
 const sendClips = () => send("clipboard", clipStore().view());
 async function pollClipboard() {
   if (!config.clipboardHistory) { if (clipStore().size()) { clipStore().wipe(); sendClips(); } return; }
+  if (await privateCopy(clipboard)) { lastClip = ""; return; }
   const t = await clipboard.readText();
   if (lastClip === null || !t || t === lastClip || t.length > 20000) { lastClip = t; return; }
   lastClip = t;
@@ -630,7 +632,7 @@ ipcMain.handle("search", (_, q) => {
     ...universalSearch.COMMANDS.map(c => ({ ...c, kind: "command" })),
     ...universalSearch.TOOLS.map(c => ({ ...c, kind: "tool" })),
     ...devTools.loadSnippets(app.getPath("userData")).map((sn, i) => ({ id: "snip:" + i, title: sn.name, sub: "Snippet: copy", kind: "snip", text: sn.text })),
-    ...(config.clipboardHistory ? clipStore().view().map((c, i) => ({ id: "clip:" + i, title: oneLine(c.text), sub: "Clipboard: copy again", kind: "clip", text: clipStore().text(i) })) : []),
+    ...(config.clipboardHistory ? clipStore().view().map(c => ({ id: "clip:" + c.id, title: oneLine(c.text), sub: "Clipboard: copy again", kind: "clip", text: clipStore().text(c.id) })) : []),
     ...notes.map((l, i) => ({ id: "note:" + i, title: oneLine(l), sub: "Note: copy line", kind: "note", text: l })),
   ];
   const top = universalSearch.withFiles(universalSearch.rank(q, items, 8), universalSearch.rank(q, fileIndex, 3, 60)); // files must contain what was typed
