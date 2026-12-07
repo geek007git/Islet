@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("settings", {
   load: () => ipcRenderer.invoke("settings:load"),
+  onCalendarStatus: fn => ipcRenderer.on("calendarStatus", (_, ev) => fn(ev)),
   save: values => ipcRenderer.invoke("settings:save", values),
   pickPet: () => ipcRenderer.invoke("settings:pickPet"),
   clearPet: () => ipcRenderer.invoke("settings:clearPet"),

@@ -161,7 +161,7 @@ function times(list) {
 
 // Only https links to the usual meeting services can be joined from the notch. A calendar
 // feed is text from other people, so anything else in it is never opened.
-const MEETING_HOSTS = [/(^|\.)zoom\.us$/, /^meet\.google\.com$/, /^teams\.microsoft\.com$/, /^teams\.live\.com$/, /(^|\.)webex\.com$/];
+const MEETING_HOSTS = [/^teams\.cloud\.microsoft$/, /(^|\.)zoomgov\.com$/, /^meet\.jit\.si$/, /(^|\.)whereby\.com$/, /(^|\.)gotomeet\.me$/, /(^|\.)gotomeeting\.com$/, /(^|\.)zoom\.us$/, /^meet\.google\.com$/, /^teams\.microsoft\.com$/, /^teams\.live\.com$/, /(^|\.)webex\.com$/];
 function isMeetingUrl(url) {
   try {
     const u = new URL(url);
@@ -188,6 +188,7 @@ function nextEvent(ics, now = new Date()) {
   // and a RECURRENCE-ID: the series skips those dates, the override stands on its own
   const overridden = new Map();
   for (const e of events) if (e.uid && e.rid !== undefined) (overridden.get(e.uid) || overridden.set(e.uid, new Set()).get(e.uid)).add(e.rid);
+  const earliest = new Date(now.getTime() - 10 * 60000); // keep Join available for late arrivals
   let best = null;
   for (const { body, get, uid, rid } of events) {
     if (/^CANCELLED$/i.test(get("STATUS")?.value || "")) continue;
@@ -199,7 +200,7 @@ function nextEvent(ics, now = new Date()) {
     const rr = rid === undefined ? get("RRULE")?.value || "" : ""; // an override is one date
     if (rr) {
       const skip = new Set([...times(props(body, "EXDATE")), ...(overridden.get(uid) || [])]);
-      let from = now;
+      let from = earliest;
       for (let i = 0; i < 100; i++) {
         start = nextOccurrence(first, rr, from);
         if (!start || !skip.has(start.getTime())) break;
@@ -207,7 +208,7 @@ function nextEvent(ics, now = new Date()) {
       }
       if (!start || skip.has(start.getTime())) continue;
     }
-    if (start < now) continue;
+    if (start <= earliest) continue;
     const summary = (get("SUMMARY")?.value || "Event").replace(/\\([,;\\nN])/g, (_, char) => char === "n" || char === "N" ? " " : char);
     if (!best || start < best.start) {
       const link = meetingLink([get("LOCATION"), get("X-GOOGLE-CONFERENCE"), get("URL"), get("DESCRIPTION")].map(p => p?.value || "").join(" "));
@@ -224,9 +225,11 @@ function poll(url, onEvent) {
   const run = async () => {
     try {
       const r = await fetch(url);
-      const text = r.ok ? await r.text() : null;
-      if (gen === generation && text !== null) onEvent(nextEvent(text));
-    } catch (e) { console.warn("calendar", e.message); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const text = await r.text();
+      if (!/^BEGIN:VCALENDAR\s*$/mi.test(text)) throw new Error('The response is not an iCalendar feed');
+      if (gen === generation) onEvent(nextEvent(text));
+    } catch (e) { if (gen === generation) onEvent({ error: "Couldn't read the calendar link: " + e.message }); }
   };
   run();
   timer = setInterval(run, 5 * 60 * 1000);
